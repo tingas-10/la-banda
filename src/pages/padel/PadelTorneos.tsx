@@ -9,7 +9,7 @@ import { allFixtures, tournamentState } from '../../domain/padelTorneo'
 import { Empty, Loading, Section } from '../../ui/components'
 import { useFmoPlayers } from '../fmo/fmoShared'
 import { PadelTabs, usePadelMatches } from './padelShared'
-import { PadelHeader, pairNames, usePadelTournaments } from './padelTorneoShared'
+import { PadelHeader, isCopa, lookAsset, pairNames, usePadelTournaments } from './padelTorneoShared'
 
 export function PadelTorneos() {
   const { isMember } = useSession()
@@ -50,6 +50,25 @@ export function PadelTorneos() {
             {open.map(({ t, st }) => {
               const live = allFixtures(st).filter((f) => f.live).length
               const pct = st.total ? Math.round((st.played / st.total) * 100) : 0
+              const banner = isCopa(t) ? lookAsset(t, 'banner') : null
+              if (banner)
+                return (
+                  <Link key={t.id} to={`/padel/torneo/${t.id}`} className="block rounded-[18px] overflow-hidden border border-[#d4af37]/70 bg-[#0d0e12] text-[#f5f5f0] hover:brightness-110 transition md:col-span-2">
+                    <img src={banner} alt={t.name} className="block w-full h-auto" />
+                    <div className="px-4 py-3 flex items-center gap-3 flex-wrap">
+                      <span className="copa-eyebrow">
+                        {FORMATO_TORNEO[t.format].label} · {t.pairs.length} parejas{t.date ? ` · ${fmtDayLong(t.date)}` : ''}
+                      </span>
+                      <span className="flex-1 min-w-[120px] h-2 rounded-full bg-white/15 overflow-hidden">
+                        <span className="block h-full rounded-full bg-gradient-to-r from-[#8c6d46] to-[#d4af37]" style={{ width: `${pct}%` }} />
+                      </span>
+                      <span className="text-[13px] text-[#f5f5f0]/75 flex items-center gap-2">
+                        {st.played} de {st.total} partidos
+                        {live ? <span className="tour-live">{live === 1 ? '1 en cancha' : `${live} en cancha`}</span> : null}
+                      </span>
+                    </div>
+                  </Link>
+                )
               return (
                 <Link key={t.id} to={`/padel/torneo/${t.id}`} className="tour-band block p-5 hover:brightness-110 transition">
                   <p className="tour-eyebrow">

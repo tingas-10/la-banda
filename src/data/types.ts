@@ -554,6 +554,8 @@ export interface PadelTournament {
   deuce: 'oro' | 'ventaja' // 40 iguales: punto de oro o deuce (ventaja)
   // Sets a 4 games: en 3-3 tie-break (termina 4-3) o siguen hasta 4-4 y recién ahí tie-break (termina 5-3 o 5-4). Sin el campo, 3.
   tiebreak4?: 3 | 4
+  // Look propio del torneo. 'copa' = noche de copa (negro obsidiana y oro), con banner, trofeo y logo en public/.
+  look?: { theme: 'copa'; banner?: string | null; trophy?: string | null; logo?: string | null } | null
   date: number | null
   place: string | null
   createdBy: string

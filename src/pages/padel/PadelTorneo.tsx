@@ -17,7 +17,8 @@ import { useToast } from '../../ui/toast'
 import { useFmoPlayers, type FmoPlayers } from '../fmo/fmoShared'
 import { PlayerPicker } from '../truco/trucoShared'
 import { PadelTabs, usePadelMatches } from './padelShared'
-import { ResultModal, TourTable, formatLabel, pairNames, useLiveToggle } from './padelTorneoShared'
+import { CopaBanner, CopaTable } from './padelCopa'
+import { ResultModal, TourTable, formatLabel, isCopa, lookAsset, pairNames, useLiveToggle } from './padelTorneoShared'
 
 export function PadelTorneo() {
   const { id } = useParams()
@@ -42,12 +43,45 @@ export function PadelTorneo() {
   const live = fixtures.filter((f) => f.live)
   const k = t.advance === 'all' ? Infinity : (t.advance ?? 0)
   const meta = [FORMATO_TORNEO[t.format].label, t.date ? fmtDayLong(t.date) : null, t.place].filter(Boolean).join(' · ')
+  const copa = isCopa(t)
+  const logo = lookAsset(t, 'logo')
+  const Table = copa ? CopaTable : TourTable
 
   return (
     <div>
       <Link to="/padel/torneos" className="back-link">
         ← Torneos
       </Link>
+      {copa ? (
+        <>
+          <CopaBanner t={t} className="mb-4" />
+          <PadelTabs />
+        </>
+      ) : null}
+      <div className={copa ? 'copa copa-page copa-bg' : ''}>
+      {copa ? (
+        <div className="flex items-start justify-between gap-3 flex-wrap mb-4 px-1">
+          <div className="min-w-0">
+            <p className="copa-eyebrow">{meta}</p>
+            <div className="flex items-center gap-2 mt-1">
+              {logo ? <img src={logo} alt="" className="w-11 h-11 shrink-0" /> : null}
+              <h1 className="copa-title text-[38px] sm:text-[52px] truncate">{t.name}</h1>
+            </div>
+            <p className="text-[14px] text-[#f5f5f0]/70 mt-1">
+              {st.played} de {st.total} partidos jugados · {t.pairs.length} parejas
+            </p>
+          </div>
+          <Link to={`/padel/torneo/${t.id}/cuadro`} className="btn btn-copa w-full sm:w-auto">
+            <Maximize2 size={18} /> Ver torneo completo
+          </Link>
+          {st.champion ? (
+            <div className="copa-plate gold w-full px-5 py-2.5 text-center">
+              <p className="copa-eyebrow !text-[#5c4614]">Campeones</p>
+              <p className="copa-title text-[26px] mt-0.5">{pairNames(t, st.champion, players)}</p>
+            </div>
+          ) : null}
+        </div>
+      ) : (
       <div className="tour-band px-5 py-6 sm:px-8 sm:py-7 mb-4">
         <p className="tour-eyebrow pr-16">{meta}</p>
         <h1 className="tour-title text-[38px] sm:text-[54px] mt-1.5 pr-16">{t.name}</h1>
@@ -65,7 +99,8 @@ export function PadelTorneo() {
           </Link>
         </div>
       </div>
-      <PadelTabs />
+      )}
+      {copa ? null : <PadelTabs />}
 
       {live.length ? (
         <Card className="mb-4">
@@ -86,7 +121,7 @@ export function PadelTorneo() {
                 <p className="tour-title text-2xl">{g.name}</p>
                 {g.done ? <Pill tone="ok">Terminado</Pill> : null}
               </div>
-              <TourTable t={t} rows={g.table} players={players} qualify={k} />
+              <Table t={t} rows={g.table} players={players} qualify={k} />
               {Array.from({ length: g.rounds }, (_, r) => (
                 <div key={r} className="mt-3">
                   <p className="tiny muted font-bold uppercase tracking-wide">Fecha {r + 1}</p>
@@ -106,7 +141,7 @@ export function PadelTorneo() {
         <div className="grid lg:grid-cols-[minmax(0,460px)_1fr] gap-4 items-start">
           <Card>
             <p className="tour-title text-2xl mb-2">Tabla</p>
-            <TourTable t={t} rows={st.league.table} players={players} />
+            <Table t={t} rows={st.league.table} players={players} />
           </Card>
           <Card>
             {Array.from({ length: st.league.rounds }, (_, r) => (
@@ -162,6 +197,7 @@ export function PadelTorneo() {
           </Button>
         </div>
       ) : null}
+      </div>
 
       <ResultModal t={t} st={st} f={current} matches={matches} players={players} onClose={() => setOpen(null)} />
       <EditRules open={editOpen} onClose={() => setEditOpen(false)} t={t} />

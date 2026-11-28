@@ -18,7 +18,7 @@ import { PadelIcon } from '../ui/Shell'
 import { useFmoMatches, useFmoPlayers } from './fmo/fmoShared'
 import { useGolfConfig, useGolfRounds } from './golf/golfShared'
 import { usePadelMatches } from './padel/padelShared'
-import { usePadelTournaments } from './padel/padelTorneoShared'
+import { isCopa, lookAsset, usePadelTournaments } from './padel/padelTorneoShared'
 import { teamLabel, useTrucoMatches } from './truco/trucoShared'
 
 const BASE = import.meta.env.BASE_URL
@@ -81,8 +81,8 @@ export function BandaHome() {
         to: tour ? `/padel/torneo/${tour.t.id}` : '/padel',
         title: 'Pádel',
         sub: tour ? `${tour.t.name} en juego` : lead(padelLeader?.id),
-        icon: <PadelIcon size={26} />,
-        tone: 'bg-[#06112a] text-[#d6f21d]',
+        icon: tour && isCopa(tour.t) && lookAsset(tour.t, 'logo') ? <img src={lookAsset(tour.t, 'logo')!} alt="" className="w-[78%] h-[78%] object-contain" /> : <PadelIcon size={26} />,
+        tone: tour && isCopa(tour.t) ? 'bg-[#0d0e12] ring-1 ring-[#d4af37]/70' : 'bg-[#06112a] text-[#d6f21d]',
         live: tour && allFixtures(tour.st).some((f) => f.live) ? 'En cancha' : null,
       },
       {

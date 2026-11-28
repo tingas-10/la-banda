@@ -153,7 +153,9 @@ export async function seedDemo(db: MemoryAdapter) {
   ]
   const tucan: PadelTournament = {
     id: 'demo-tucan',
-    name: 'Tucan Open',
+    name: 'Tucán Open',
+    look: { theme: 'copa', banner: 'padel/tucan/banner.webp', trophy: 'padel/tucan/trofeo.webp', logo: 'padel/tucan/logo.webp' },
+    tiebreak4: 4,
     format: 'groups',
     pairs: tucanPairs,
     games: null,
@@ -165,7 +167,7 @@ export async function seedDemo(db: MemoryAdapter) {
     formats: { rr: 'g4', ko: { '2': 's1', '1': 's1' } },
     points: { win: 3, draw: 1, loss: 0 },
     deuce: 'oro',
-    date: now,
+    date: Date.UTC(2026, 10, 29, 13, 0), // domingo 29/11, 10:00 en Buenos Aires
     place: null,
     createdBy: 'owner',
     updatedBy: 'owner',

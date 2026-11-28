@@ -38,19 +38,56 @@ export function pairNames(t: PadelTournament, id: string | null, players: FmoPla
   return p.players.map(players.nameOf).join(' / ')
 }
 
+/** ¿El torneo tiene el look de noche de copa? Y la ruta de sus imágenes (en public/). */
+export function isCopa(t: Pick<PadelTournament, 'look'>): boolean {
+  return t.look?.theme === 'copa'
+}
+export function lookAsset(t: Pick<PadelTournament, 'look'>, which: 'banner' | 'trophy' | 'logo'): string | null {
+  const path = t.look?.[which]
+  return path ? import.meta.env.BASE_URL + path : null
+}
+
 export function formatLabel(f: PFixture['format'], t?: Pick<PadelTournament, 'tiebreak4'>): string {
   if (f === 'g4' && t?.tiebreak4 === 4) return 'A 4 games, tie-break en 4-4'
   return FORMATO_PARTIDO[f].label
 }
 
 /** Marcador de un cruce, como los de la tele: una fila por pareja con los sets y la ganadora resaltada. */
-export function ScoreBox({ t, f, players, onOpen, wide, width = 'w-[200px]', compact }: { t: PadelTournament; f: PFixture; players: FmoPlayers; onOpen?: () => void; wide?: boolean; width?: string; compact?: boolean }) {
+export function ScoreBox({ t, f, players, onOpen, wide, width = 'w-[200px]', compact, copa }: { t: PadelTournament; f: PFixture; players: FmoPlayers; onOpen?: () => void; wide?: boolean; width?: string; compact?: boolean; copa?: boolean }) {
   const r = f.result
   const rows = [
     { id: f.a, label: f.aLabel, side: 'a' as const },
     { id: f.b, label: f.bLabel, side: 'b' as const },
   ]
-  const body = (
+  const plate = (
+    <div className={`copa-plate ${wide ? 'w-full' : width} text-left`}>
+      {rows.map(({ id, label, side }) => {
+        const known = !!id && id !== BYE
+        const won = !!r && r.winner === id
+        const lost = !!r && r.winner !== null && !won
+        return (
+          <div key={side} className={`copa-plate-row flex items-center gap-1.5 ${compact ? 'px-2.5 min-h-[38px]' : 'px-3.5 min-h-[40px]'}`}>
+            <span className={`flex-1 min-w-0 ${compact ? 'text-[11.5px] leading-tight break-words' : 'truncate text-[13px]'} ${known ? (won ? 'font-extrabold' : 'font-semibold') : 'italic font-medium text-[#3d3e44]'} ${lost ? 'text-[#5d5e63]' : ''}`}>
+              {pairNames(t, id, players, label)}
+            </span>
+            {r && !r.resultOnly
+              ? r.sets.map((s, i) => {
+                  const w = side === 'a' ? s.a > s.b : s.b > s.a
+                  return (
+                    <span key={i} className={`font-copa font-bold text-[18px] leading-none min-w-[14px] text-center ${w ? 'text-[#1b3b2b]' : 'text-[#6b6b6b]'}`}>
+                      {side === 'a' ? s.a : s.b}
+                    </span>
+                  )
+                })
+              : r && r.resultOnly && won
+                ? <span className="font-copa font-bold text-[16px] text-[#1b3b2b]">✓</span>
+                : null}
+          </div>
+        )
+      })}
+    </div>
+  )
+  const body = copa ? plate : (
     <div className={`tour-score ${wide ? 'w-full' : width} text-left`}>
       {rows.map(({ id, label, side }) => {
         const known = !!id && id !== BYE
@@ -90,6 +127,8 @@ export function ScoreBox({ t, f, players, onOpen, wide, width = 'w-[200px]', com
  *  así se ve cómo avanzan las parejas desde los dos costados. Se agranda o se achica para ocupar el ancho, centrado;
  *  en pantallas chicas los cuadros son más angostos y los nombres pueden ir en dos renglones. */
 export function Bracket({ t, rounds, players, champion, onFixture }: { t: PadelTournament; rounds: PFixture[][]; players: FmoPlayers; champion: string | null; onFixture?: (f: PFixture) => void }) {
+  const copa = isCopa(t)
+  const trophy = lookAsset(t, 'trophy')
   const outer = useRef<HTMLDivElement>(null)
   const inner = useRef<HTMLDivElement>(null)
   const [fit, setFit] = useState({ scale: 1, h: 0, ml: 0, compact: false })
@@ -117,7 +156,7 @@ export function Bracket({ t, rounds, players, champion, onFixture }: { t: PadelT
   const R = rounds.length
   if (!R) return null
   const width = fit.compact ? 'w-[118px]' : 'w-[200px]'
-  const box = (f: PFixture) => <ScoreBox t={t} f={f} players={players} width={width} compact={fit.compact} onOpen={onFixture && f.a !== BYE && f.b !== BYE ? () => onFixture(f) : undefined} />
+  const box = (f: PFixture) => <ScoreBox t={t} f={f} players={players} width={width} compact={fit.compact} copa={copa} onOpen={onFixture && f.a !== BYE && f.b !== BYE ? () => onFixture(f) : undefined} />
   const final = rounds[R - 1][0]
   const sides = Array.from({ length: R - 1 }, (_, r) => r)
   const halfOf = (r: number, which: 'left' | 'right') => {
@@ -147,7 +186,7 @@ export function Bracket({ t, rounds, players, champion, onFixture }: { t: PadelT
   }
   return (
     <div ref={outer} className="w-full overflow-x-auto overflow-y-hidden" style={{ height: fit.h || undefined }}>
-      <div ref={inner} className={`inline-flex items-stretch gap-7 px-1 ${fit.compact ? 'pt-[86px] pb-12' : 'pt-24 pb-10'} origin-top-left`} style={{ transform: `scale(${fit.scale})`, marginLeft: fit.ml, minWidth: 'max-content' }}>
+      <div ref={inner} className={`inline-flex items-stretch gap-7 px-1 ${trophy ? (fit.compact ? 'pt-[132px]' : 'pt-[156px]') : fit.compact ? 'pt-[86px]' : 'pt-24'} ${champion ? (trophy ? 'pb-16' : fit.compact ? 'pb-12' : 'pb-10') : 'pb-5'} origin-top-left`} style={{ transform: `scale(${fit.scale})`, marginLeft: fit.ml, minWidth: 'max-content' }}>
         {sides.map((r) => (
           <div key={`l${r}`} className="flex">
             {side(r, 'left')}
@@ -155,15 +194,29 @@ export function Bracket({ t, rounds, players, champion, onFixture }: { t: PadelT
         ))}
         <div className="bk-col justify-center">
           <div className="relative">
-            <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 flex flex-col items-center text-[#d6f21d]">
-              <Trophy size={fit.compact ? 42 : 54} strokeWidth={1.6} />
-              <span className="tour-eyebrow mt-1">{champion ? 'Campeones' : 'Final'}</span>
+            <div className={`absolute left-1/2 -translate-x-1/2 bottom-full mb-2 flex flex-col items-center ${copa ? 'text-[#d4af37]' : 'text-[#d6f21d]'}`}>
+              {trophy ? (
+                <img src={trophy} alt="Copa del torneo" className={`${fit.compact ? 'h-[96px]' : 'h-[118px]'} w-auto drop-shadow-[0_8px_18px_rgba(212,175,55,.35)]`} />
+              ) : (
+                <Trophy size={fit.compact ? 42 : 54} strokeWidth={1.6} />
+              )}
+              <span className={copa ? 'copa-eyebrow mt-1.5' : 'tour-eyebrow mt-1'}>{champion ? 'Campeones' : 'Final'}</span>
             </div>
-            <div className={R > 1 ? 'relative before:absolute before:top-1/2 before:-left-[14px] before:w-[14px] before:border-t-2 before:border-[#d6f21d]/55 after:absolute after:top-1/2 after:-right-[14px] after:w-[14px] after:border-t-2 after:border-[#d6f21d]/55' : ''}>
+            <div
+              className={
+                R > 1
+                  ? `relative before:absolute before:top-1/2 before:-left-[14px] before:w-[14px] before:border-t-2 after:absolute after:top-1/2 after:-right-[14px] after:w-[14px] after:border-t-2 ${copa ? 'before:border-[#d4af37] after:border-[#d4af37]' : 'before:border-[#d6f21d]/55 after:border-[#d6f21d]/55'}`
+                  : ''
+              }
+            >
               {box(final)}
             </div>
             {champion ? (
-              <p className={`absolute left-1/2 -translate-x-1/2 top-full mt-2 text-center font-extrabold italic uppercase text-[#d6f21d] ${fit.compact ? 'text-[11px] w-[150px]' : 'text-sm whitespace-nowrap'}`}>{pairNames(t, champion, players)}</p>
+              copa ? (
+                <p className={`copa-plate gold absolute left-1/2 -translate-x-1/2 top-full mt-3 px-4 py-1.5 text-center copa-title ${fit.compact ? 'text-[13px] w-[150px]' : 'text-[17px] whitespace-nowrap'}`}>{pairNames(t, champion, players)}</p>
+              ) : (
+                <p className={`absolute left-1/2 -translate-x-1/2 top-full mt-2 text-center font-extrabold italic uppercase text-[#d6f21d] ${fit.compact ? 'text-[11px] w-[150px]' : 'text-sm whitespace-nowrap'}`}>{pairNames(t, champion, players)}</p>
+              )
             ) : null}
           </div>
         </div>

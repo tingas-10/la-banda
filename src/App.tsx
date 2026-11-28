@@ -48,6 +48,7 @@ import { Premios } from './pages/Premios'
 import { Tareas } from './pages/Tareas'
 import { Loading } from './ui/components'
 import { LideresPopup } from './ui/LideresPopup'
+import { TucanPopup, tucanPopupDay } from './ui/TucanPopup'
 import { Shell } from './ui/Shell'
 
 /** Los links viejos de golf (/golf/ronda/…) llevan al partido. */
@@ -57,7 +58,7 @@ function OldGolfLink() {
 }
 
 export default function App() {
-  const { status, isMember, member } = useSession()
+  const { status, isMember, member, memberId } = useSession()
   const location = useLocation()
   if (status === 'loading') {
     return (
@@ -129,7 +130,8 @@ export default function App() {
         </Routes>
       )}
       {/* Una sola vez: los número 1 de FMO y Truco (no tapa el primer ingreso ni la pantalla de entrar). */}
-      {!needsOnboarding && location.pathname !== '/entrar' ? <LideresPopup /> : null}
+      {/* El día del Tucán Open (y la vista previa de Agus) sale su popup y no el de los número 1. */}
+      {!needsOnboarding && location.pathname !== '/entrar' ? tucanPopupDay(memberId) ? <TucanPopup /> : <LideresPopup /> : null}
     </Shell>
   )
 }

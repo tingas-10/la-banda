@@ -42,3 +42,12 @@ export const FORMATO_TORNEO = {
   knockout: { label: 'Eliminación directa', text: 'Cuadro de cruces: el que pierde queda afuera.' },
   groups: { label: 'Grupos + eliminación', text: 'Todos contra todos en cada grupo y los mejores pasan al cuadro.' },
 } as const
+
+// Popup del día del Tucán Open (pedido de Agus, 28/11/2026). Si el torneo tiene fecha cargada, manda esa.
+// A Agus le sale también los días de `vistaPreviaAgus` (una vez por día); al resto, el día del torneo, una sola vez.
+export const TUCAN_POPUP = {
+  tournamentId: 'sfdqise3p2t5nl3ggj0y',
+  demoTournamentId: 'demo-tucan',
+  dia: '2026-11-29',
+  vistaPreviaAgus: ['2026-11-28'],
+}

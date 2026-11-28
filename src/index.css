@@ -3,6 +3,13 @@
 @import '@fontsource/plus-jakarta-sans/600.css';
 @import '@fontsource/plus-jakarta-sans/700.css';
 @import '@fontsource/plus-jakarta-sans/800.css';
+@import '@fontsource/barlow-condensed/600.css';
+@import '@fontsource/barlow-condensed/700.css';
+@import '@fontsource/barlow-condensed/800.css';
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
 @import 'tailwindcss';
 
 /* El modo oscuro de Tailwind (`dark:`) sigue al tema elegido en la web, no al del sistema. */
@@ -641,6 +648,169 @@
   }
   .bk-right .bk-out::after {
     left: -14px;
+  }
+}
+
+/* ---------- Noche de copa (Tucán Open): negro obsidiana, oro trofeo, bronce, verde cancha y blanco marfil ---------- */
+@layer components {
+  .font-copa {
+    font-family: 'Barlow Condensed', 'Inter', system-ui, sans-serif;
+  }
+  .copa-title {
+    font-family: 'Barlow Condensed', 'Inter', system-ui, sans-serif;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    line-height: 0.92;
+  }
+  .copa-eyebrow {
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #d4af37;
+  }
+  .copa-gold-text {
+    background: linear-gradient(180deg, #f8e7a1 0%, #d4af37 48%, #8c6d46 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .copa-card {
+    border-radius: 18px;
+    border: 1px solid rgba(212, 175, 55, 0.55);
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 12px 30px rgba(0, 0, 0, 0.35);
+    color: #f5f5f0;
+  }
+  .copa-card-gold {
+    border-radius: 18px;
+    border: 1px solid #f3dd8c;
+    background: linear-gradient(135deg, #f1d57a 0%, #d4af37 38%, #b38b2a 72%, #e7c766 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.45),
+      0 12px 30px rgba(0, 0, 0, 0.35);
+    color: #17130a;
+  }
+  .btn-copa {
+    background: linear-gradient(180deg, #f2d872 0%, #d4af37 55%, #a8862a 100%);
+    color: #0d0e12;
+    font-weight: 800;
+    border: 1px solid #f3dd8c;
+    box-shadow: 0 6px 18px rgba(212, 175, 55, 0.25);
+  }
+  .btn-copa:hover {
+    filter: brightness(1.06);
+  }
+  /* Chapita metálica estilo copa: acero cepillado con cuatro tornillos */
+  .copa-plate {
+    border-radius: 7px;
+    border: 1px solid #8f8f8a;
+    color: #17181c;
+    background:
+      radial-gradient(circle at 7px 7px, #55565a 0 1.6px, #e9e9e5 2.2px, transparent 2.8px),
+      radial-gradient(circle at calc(100% - 7px) 7px, #55565a 0 1.6px, #e9e9e5 2.2px, transparent 2.8px),
+      radial-gradient(circle at 7px calc(100% - 7px), #55565a 0 1.6px, #e9e9e5 2.2px, transparent 2.8px),
+      radial-gradient(circle at calc(100% - 7px) calc(100% - 7px), #55565a 0 1.6px, #e9e9e5 2.2px, transparent 2.8px),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.07) 0 1px, rgba(0, 0, 0, 0.035) 1px 3px),
+      linear-gradient(160deg, #ecece8 0%, #bdbdb8 36%, #f4f4f0 56%, #a9a9a4 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.75),
+      0 5px 14px rgba(0, 0, 0, 0.5);
+  }
+  .copa-plate.gold {
+    border-color: #b8902c;
+    color: #1a1408;
+    background:
+      radial-gradient(circle at 7px 7px, #6b5320 0 1.6px, #f7e6a6 2.2px, transparent 2.8px),
+      radial-gradient(circle at calc(100% - 7px) 7px, #6b5320 0 1.6px, #f7e6a6 2.2px, transparent 2.8px),
+      radial-gradient(circle at 7px calc(100% - 7px), #6b5320 0 1.6px, #f7e6a6 2.2px, transparent 2.8px),
+      radial-gradient(circle at calc(100% - 7px) calc(100% - 7px), #6b5320 0 1.6px, #f7e6a6 2.2px, transparent 2.8px),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.08) 0 1px, rgba(0, 0, 0, 0.03) 1px 3px),
+      linear-gradient(160deg, #f6df8e 0%, #d4af37 40%, #f3d97c 58%, #a8862a 100%);
+  }
+  .copa-plate-row + .copa-plate-row {
+    border-top: 1px solid rgba(0, 0, 0, 0.2);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  }
+  .copa-bg {
+    background:
+      radial-gradient(90% 45% at 50% 0%, rgba(212, 175, 55, 0.16), transparent 70%),
+      radial-gradient(1.2px 1.2px at 12% 18%, rgba(255, 230, 160, 0.55), transparent),
+      radial-gradient(1.2px 1.2px at 78% 9%, rgba(255, 230, 160, 0.45), transparent),
+      radial-gradient(1px 1px at 63% 26%, rgba(255, 230, 160, 0.4), transparent),
+      radial-gradient(1px 1px at 30% 6%, rgba(255, 230, 160, 0.4), transparent),
+      #0d0e12;
+  }
+}
+
+/* Dentro de una página con look de copa, los componentes de siempre se visten de noche de copa.
+   Va en su propia capa, después de las utilidades de Tailwind, para poder pisarlas. */
+@layer copa {
+  .copa {
+    font-family: 'Inter', system-ui, sans-serif;
+    color: #f5f5f0;
+  }
+  .copa-page {
+    border-radius: 22px;
+    border: 1px solid rgba(212, 175, 55, 0.4);
+    padding: 14px;
+  }
+  .copa .card {
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015));
+    border-color: rgba(212, 175, 55, 0.5);
+    color: #f5f5f0;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+  .copa .muted {
+    color: rgba(245, 245, 240, 0.6);
+  }
+  .copa .border-line {
+    border-color: rgba(212, 175, 55, 0.2);
+  }
+  .copa .tour-title,
+  .copa .h2,
+  .copa .h3 {
+    font-family: 'Barlow Condensed', 'Inter', system-ui, sans-serif;
+    font-style: normal;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    color: #f5f5f0;
+  }
+  .copa .btn-lime {
+    background: linear-gradient(180deg, #f2d872 0%, #d4af37 55%, #a8862a 100%);
+    color: #0d0e12;
+    border-color: #f3dd8c;
+  }
+  .copa .btn-line {
+    background: transparent;
+    color: #f5f5f0;
+    border-color: rgba(212, 175, 55, 0.6);
+  }
+  .copa .text-link,
+  .copa .text-accent {
+    color: #d4af37;
+  }
+  .copa .bg-soft {
+    background: rgba(255, 255, 255, 0.08);
+  }
+  .copa .bg-ok-soft {
+    background: rgba(27, 59, 43, 0.9);
+  }
+  .copa .text-ok {
+    color: #8fdcab;
+  }
+  .copa .bk-left .bk-pair::after,
+  .copa .bk-right .bk-pair::after,
+  .copa .bk-left .bk-in::before,
+  .copa .bk-right .bk-in::before,
+  .copa .bk-left .bk-out::after,
+  .copa .bk-right .bk-out::after {
+    border-color: #d4af37;
   }
 }
 

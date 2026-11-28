@@ -13,7 +13,8 @@ import { allFixtures, fixtureTitle, tournamentState } from '../../domain/padelTo
 import { Loading } from '../../ui/components'
 import { useFmoPlayers } from '../fmo/fmoShared'
 import { usePadelMatches } from './padelShared'
-import { Bracket, ScoreBox, TourTable, formatLabel } from './padelTorneoShared'
+import { CopaFull } from './padelCopa'
+import { Bracket, ScoreBox, TourTable, formatLabel, isCopa } from './padelTorneoShared'
 
 export function PadelCuadro() {
   const { id } = useParams()
@@ -40,14 +41,21 @@ export function PadelCuadro() {
     else void document.documentElement.requestFullscreen?.().catch(() => undefined)
   }
 
+  const copa = !!t && isCopa(t)
   const shell = (children: React.ReactNode) => (
-    <div className="fixed inset-0 z-[60] overflow-y-auto text-white" style={{ background: 'radial-gradient(120% 80% at 50% 0%, #123372 0%, #081a3d 45%, #040b1c 100%)' }} role="dialog" aria-label="Torneo completo">
+    <div
+      className={`fixed inset-0 z-[60] overflow-y-auto text-white ${copa ? 'copa-bg' : ''}`}
+      style={copa ? undefined : { background: 'radial-gradient(120% 80% at 50% 0%, #123372 0%, #081a3d 45%, #040b1c 100%)' }}
+      role="dialog"
+      aria-label="Torneo completo"
+    >
       {children}
     </div>
   )
   if (doc.loading || loading || players.loading) return shell(<div className="pt-20"><Loading /></div>)
   if (!t || !st) return shell(<p className="p-8">Ese torneo no existe. <Link className="underline" to="/padel/torneos">Volver</Link></p>)
 
+  if (copa) return shell(<CopaFull t={t} st={st} players={players} full={full} toggleFull={toggleFull} />)
   const live = allFixtures(st).filter((f) => f.live)
   const k = t.advance === 'all' ? Infinity : (t.advance ?? 0)
   const meta = [FORMATO_TORNEO[t.format].label, t.date ? fmtDayLong(t.date) : null, t.place].filter(Boolean).join(' · ')
