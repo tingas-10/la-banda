@@ -55,7 +55,24 @@ export function PadelCuadro() {
   if (doc.loading || loading || players.loading) return shell(<div className="pt-20"><Loading /></div>)
   if (!t || !st) return shell(<p className="p-8">Ese torneo no existe. <Link className="underline" to="/padel/torneos">Volver</Link></p>)
 
-  if (copa) return shell(<CopaFull t={t} st={st} players={players} full={full} toggleFull={toggleFull} />)
+  if (copa)
+    return shell(
+      <CopaFull
+        t={t}
+        st={st}
+        players={players}
+        actions={
+          <>
+            <button type="button" onClick={toggleFull} className="hidden sm:grid w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 place-items-center" aria-label={full ? 'Salir de pantalla completa' : 'Pantalla completa'}>
+              {full ? <Minimize size={20} /> : <Maximize size={20} />}
+            </button>
+            <Link to={`/padel/torneo/${t.id}`} className="grid w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 place-items-center" aria-label="Cerrar">
+              <X size={22} />
+            </Link>
+          </>
+        }
+      />,
+    )
   const live = allFixtures(st).filter((f) => f.live)
   const k = t.advance === 'all' ? Infinity : (t.advance ?? 0)
   const meta = [FORMATO_TORNEO[t.format].label, t.date ? fmtDayLong(t.date) : null, t.place].filter(Boolean).join(' · ')

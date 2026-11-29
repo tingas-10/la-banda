@@ -104,6 +104,7 @@ export default function App() {
           <Route path="/padel/torneos/nuevo" element={<PadelTorneoNuevo />} />
           <Route path="/padel/torneo/:id" element={<PadelTorneo />} />
           <Route path="/padel/torneo/:id/cuadro" element={<PadelCuadro />} />
+          <Route path="/padel/torneo/:id/resultados" element={<PadelTorneo results />} />
           <Route path="/truco" element={<TrucoPartidos />} />
           <Route path="/truco/partido/:id" element={<TrucoPartido />} />
           <Route path="/truco/ranking" element={<TrucoRanking />} />

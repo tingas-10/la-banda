@@ -1,6 +1,8 @@
 // Pádel · Un torneo: tablas, fechas, cuadro, reglas y la carga de cada resultado.
 // Todo se calcula de los partidos: si se corrige un resultado, la tabla y el cuadro se acomodan solos.
-import { Maximize2, Pencil, Trash2, Trophy } from 'lucide-react'
+// Con el look de copa (Tucán Open, pedido de Agus del 29/11): se entra a la vista del torneo completo y el botón
+// "Cargar resultados" lleva a esta misma página con las fechas y los partidos para anotar (/resultados).
+import { ClipboardPen, Maximize2, Pencil, Trash2, Trophy } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { FORMATO_PARTIDO, FORMATO_TORNEO } from '../../content/padel'
@@ -17,10 +19,10 @@ import { useToast } from '../../ui/toast'
 import { useFmoPlayers, type FmoPlayers } from '../fmo/fmoShared'
 import { PlayerPicker } from '../truco/trucoShared'
 import { PadelTabs, usePadelMatches } from './padelShared'
-import { CopaBanner, CopaTable } from './padelCopa'
+import { CopaFull, CopaTable } from './padelCopa'
 import { ResultModal, TourTable, formatLabel, isCopa, lookAsset, pairNames, useLiveToggle } from './padelTorneoShared'
 
-export function PadelTorneo() {
+export function PadelTorneo({ results = false }: { results?: boolean }) {
   const { id } = useParams()
   const { db, isAdmin, memberId, isMember } = useSession()
   const toast = useToast()
@@ -47,17 +49,39 @@ export function PadelTorneo() {
   const logo = lookAsset(t, 'logo')
   const Table = copa ? CopaTable : TourTable
 
+  // Con look de copa, la entrada al torneo es la vista completa (cuadro con la copa y los grupos).
+  if (copa && !results)
+    return (
+      <div>
+        <Link to="/padel/torneos" className="back-link">
+          ← Torneos
+        </Link>
+        <div className="copa-bg -mx-4 sm:mx-0 sm:rounded-[22px] border-y sm:border border-[#d4af37]/40 overflow-hidden">
+          <CopaFull
+            t={t}
+            st={st}
+            players={players}
+            className="px-4 sm:px-6 pt-5 pb-8"
+            actions={
+              <Link to={`/padel/torneo/${t.id}/cuadro`} className="grid w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 place-items-center" aria-label="Pantalla completa" title="Pantalla completa">
+                <Maximize2 size={20} />
+              </Link>
+            }
+            cta={
+              <Link to={`/padel/torneo/${t.id}/resultados`} className="btn btn-copa w-full sm:w-auto !min-h-[50px] !text-base">
+                <ClipboardPen size={19} /> {isMember ? 'Cargar resultados' : 'Ver partidos'}
+              </Link>
+            }
+          />
+        </div>
+      </div>
+    )
+
   return (
     <div>
-      <Link to="/padel/torneos" className="back-link">
-        ← Torneos
+      <Link to={copa ? `/padel/torneo/${t.id}` : '/padel/torneos'} className="back-link">
+        {copa ? `← ${t.name}` : '← Torneos'}
       </Link>
-      {copa ? (
-        <>
-          <CopaBanner t={t} className="mb-4" />
-          <PadelTabs />
-        </>
-      ) : null}
       <div className={copa ? 'copa copa-page copa-bg' : ''}>
       {copa ? (
         <div className="flex items-start justify-between gap-3 flex-wrap mb-4 px-1">
@@ -65,14 +89,15 @@ export function PadelTorneo() {
             <p className="copa-eyebrow">{meta}</p>
             <div className="flex items-center gap-2 mt-1">
               {logo ? <img src={logo} alt="" className="w-11 h-11 shrink-0" /> : null}
-              <h1 className="copa-title text-[38px] sm:text-[52px] truncate">{t.name}</h1>
+              <h1 className="copa-title text-[32px] sm:text-[48px] truncate">{isMember ? 'Cargar resultados' : 'Partidos'}</h1>
             </div>
             <p className="text-[14px] text-[#f5f5f0]/70 mt-1">
-              {st.played} de {st.total} partidos jugados · {t.pairs.length} parejas
+              {isMember ? 'Tocá un partido cuando termina y anotá cómo salió. ' : ''}
+              {st.played} de {st.total} partidos jugados
             </p>
           </div>
-          <Link to={`/padel/torneo/${t.id}/cuadro`} className="btn btn-copa w-full sm:w-auto">
-            <Maximize2 size={18} /> Ver torneo completo
+          <Link to={`/padel/torneo/${t.id}`} className="btn btn-copa w-full sm:w-auto">
+            <Trophy size={18} /> Ver el torneo
           </Link>
           {st.champion ? (
             <div className="copa-plate gold w-full px-5 py-2.5 text-center">

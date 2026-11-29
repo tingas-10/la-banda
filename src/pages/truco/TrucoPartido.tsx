@@ -16,7 +16,7 @@ import { malasBuenas, validateMatch, validateTeams, winnerOf, type Side } from '
 import { Avatar, Button, Card, ConfirmDialog, Field, Input, Loading, LoginPrompt, Notice, Pill, Segmented } from '../../ui/components'
 import { useToast } from '../../ui/toast'
 import { useFmoPlayers, type FmoPlayers } from '../fmo/fmoShared'
-import { Fosforos, PlayerPicker, teamLabel, teamPlayers } from './trucoShared'
+import { Fosforos, PlayerPicker, customTeamName, teamLabel, teamPlayers } from './trucoShared'
 
 export function TrucoPartido() {
   const { id } = useParams()
@@ -236,8 +236,8 @@ export function TrucoPartido() {
         <div className="grid sm:grid-cols-2 gap-3">
           {(['A', 'B'] as const).map((s) => (
             <Card key={s}>
-              <p className="font-bold">{s === 'A' ? m.nameA : m.nameB}</p>
-              <p className="small muted">{teamPlayers(m, s, players)}</p>
+              <p className="font-bold">{teamLabel(m, s, players)}</p>
+              {customTeamName(m, s) ? <p className="small muted">{teamPlayers(m, s, players)}</p> : null}
             </Card>
           ))}
         </div>
@@ -279,9 +279,9 @@ export function TrucoPartido() {
             {(['A', 'B'] as const).map((s) => (
               <div key={s}>
                 {m.size > 1 && !inTournament ? (
-                  <Input value={s === 'A' ? m.nameA : m.nameB} maxLength={20} onChange={(e) => change(s === 'A' ? { nameA: e.target.value } : { nameB: e.target.value })} aria-label={`Nombre del equipo ${s === 'A' ? 1 : 2}`} className="font-bold mb-2" />
+                  <Input value={customTeamName(m, s) ?? ''} placeholder={`Equipo ${s === 'A' ? 1 : 2} · nombre opcional`} maxLength={20} onChange={(e) => change(s === 'A' ? { nameA: e.target.value } : { nameB: e.target.value })} aria-label={`Nombre del equipo ${s === 'A' ? 1 : 2} (opcional)`} className="font-bold mb-2" />
                 ) : (
-                  <p className="font-bold mb-1">{m.size === 1 ? (s === 'A' ? 'Jugador 1' : 'Jugador 2') : s === 'A' ? m.nameA : m.nameB}</p>
+                  <p className="font-bold mb-1">{m.size === 1 ? (s === 'A' ? 'Jugador 1' : 'Jugador 2') : (customTeamName(m, s) ?? (s === 'A' ? 'Equipo 1' : 'Equipo 2'))}</p>
                 )}
                 <div className="grid gap-2">
                   {(s === 'A' ? m.teamA : m.teamB).map((pid, i) =>
@@ -362,7 +362,7 @@ export function TrucoPartido() {
   )
 }
 
-/** El anotador, como en las apps de truco: dos lados (Nosotros y Ellos, o el nombre de cada equipo).
+/** El anotador, como en las apps de truco: dos lados, con los que juegan en cada uno (o el nombre del equipo, si le pusieron).
  *  Tocar en cualquier parte de un lado suma un fósforo; el − de abajo de cada lado resta uno.
  *  Los fósforos arman cuadrados de 5 (4 lados y la diagonal), con las malas arriba y las buenas abajo. */
 export function Anotador({ m, players, editable, onTap, size }: { m: TrucoMatch; players: FmoPlayers; editable: boolean; onTap?: (side: Side, n: number) => void; size?: number }) {
@@ -380,8 +380,8 @@ export function Anotador({ m, players, editable, onTap, size }: { m: TrucoMatch;
         const name = teamLabel(m, s, players)
         const content = (
           <>
-            <p className="font-extrabold text-lg truncate max-w-full">{name}</p>
-            {m.size > 1 ? <p className="tiny muted truncate max-w-full">{teamPlayers(m, s, players)}</p> : null}
+            <p className="font-extrabold text-lg leading-tight line-clamp-2 break-words max-w-full">{name}</p>
+            {customTeamName(m, s) ? <p className="tiny muted truncate max-w-full">{teamPlayers(m, s, players)}</p> : null}
             <p className="text-4xl font-extrabold tabular-nums leading-none mt-2">{Math.min(score, m.target)}</p>
             <p className="tiny muted mt-1 mb-3">{won ? '¡Ganó!' : mb.part ? `${mb.inPart} en las ${mb.part}` : `de ${m.target}`}</p>
             <Fosforos score={score} target={m.target} size={sq} stacked />

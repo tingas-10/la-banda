@@ -12,7 +12,7 @@ import { winnerOf } from '../../domain/truco'
 import { Button, Card, Empty, Loading, PageHeader, Pill, Section } from '../../ui/components'
 import { useToast } from '../../ui/toast'
 import { useFmoPlayers, type FmoPlayers } from '../fmo/fmoShared'
-import { TrucoTabs, teamLabel, useTrucoMatches, useTrucoTournaments } from './trucoShared'
+import { TrucoTabs, customTeamName, teamLabel, teamNames, teamPlayers, useTrucoMatches, useTrucoTournaments } from './trucoShared'
 
 export function newTrucoMatch(id: string, by: string, over: Partial<TrucoMatch> = {}): TrucoMatch {
   const now = Date.now()
@@ -24,8 +24,8 @@ export function newTrucoMatch(id: string, by: string, over: Partial<TrucoMatch> 
     target: TRUCO.aCuantoDefault,
     teamA: Array.from({ length: size }, () => ''),
     teamB: Array.from({ length: size }, () => ''),
-    nameA: TRUCO.equipoA,
-    nameB: TRUCO.equipoB,
+    nameA: '',
+    nameB: '',
     scoreA: 0,
     scoreB: 0,
     log: [],
@@ -148,11 +148,30 @@ export function TrucoPartidos() {
   )
 }
 
+/** Un lado del resultado: los que jugaron, uno abajo del otro, y arriba el nombre del equipo si le pusieron uno. */
+function TeamSide({ m, side, players, lost }: { m: TrucoMatch; side: 'A' | 'B'; players: FmoPlayers; lost: boolean }) {
+  const names = teamNames(m, side, players)
+  // Si el nombre del equipo son los mismos jugadores ("Felix / Nacho"), no se repite.
+  const flat = (x: string) => x.toLowerCase().replace(/[^a-záéíóúñü]/g, '')
+  const custom = customTeamName(m, side)
+  const showCustom = custom && flat(custom) !== flat(names.join(''))
+  return (
+    <div className={`min-w-0 ${side === 'A' ? 'text-right' : ''} ${lost ? 'muted' : ''}`}>
+      {showCustom ? <p className="tiny font-bold uppercase tracking-wide leading-tight break-words opacity-75 mb-0.5">{custom}</p> : null}
+      {(names.length ? names : [teamPlayers(m, side, players)]).map((n, i) => (
+        <p key={i} className="font-bold leading-snug truncate">
+          {n}
+        </p>
+      ))}
+    </div>
+  )
+}
+
 function Score({ m, players }: { m: TrucoMatch; players: FmoPlayers }) {
   const w = winnerOf(m)
   return (
     <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 mt-2">
-      <p className={`text-right font-bold truncate ${w && w !== 'A' ? 'muted' : ''}`}>{teamLabel(m, 'A', players)}</p>
+      <TeamSide m={m} side="A" players={players} lost={!!w && w !== 'A'} />
       {m.resultOnly ? (
         <p className="font-extrabold text-center whitespace-nowrap">{w === 'A' ? '← Ganó' : w === 'B' ? 'Ganó →' : '—'}</p>
       ) : (
@@ -160,7 +179,7 @@ function Score({ m, players }: { m: TrucoMatch; players: FmoPlayers }) {
           {Math.min(m.scoreA, m.target)} – {Math.min(m.scoreB, m.target)}
         </p>
       )}
-      <p className={`font-bold truncate ${w && w !== 'B' ? 'muted' : ''}`}>{teamLabel(m, 'B', players)}</p>
+      <TeamSide m={m} side="B" players={players} lost={!!w && w !== 'B'} />
     </div>
   )
 }

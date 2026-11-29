@@ -2,6 +2,7 @@
 // (con la opción de sumar a alguien que no es de la banda) y el dibujo de los fósforos.
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
+import { TRUCO } from '../../content/truco'
 import { useSession } from '../../data/DataContext'
 import { errorText } from '../../data/actions'
 import { useCollection } from '../../data/hooks'
@@ -165,16 +166,28 @@ export function TrucoTabs() {
   )
 }
 
-/** Quiénes juegan en un equipo: "Pato / Yayo" (o el nombre del equipo si todavía no hay nadie). */
-export function teamPlayers(m: TrucoMatch, side: Side, players: FmoPlayers): string {
-  const ids = (side === 'A' ? m.teamA : m.teamB).filter(Boolean)
-  return ids.length ? ids.map(players.nameOf).join(' / ') : side === 'A' ? m.nameA : m.nameB
+/** El nombre propio del equipo, si le pusieron uno. "Nosotros" y "Ellos" (lo que venía por defecto) no cuentan. */
+export function customTeamName(m: TrucoMatch, side: Side): string | null {
+  if (m.size === 1) return null
+  const n = (side === 'A' ? m.nameA : m.nameB).trim()
+  return n && n !== TRUCO.equipoA && n !== TRUCO.equipoB ? n : null
 }
 
-/** Nombre del equipo para mostrar: en 1 vs 1, el jugador; si no, el nombre del equipo. */
+/** Los nombres de los que juegan en un equipo, uno por jugador. */
+export function teamNames(m: TrucoMatch, side: Side, players: FmoPlayers): string[] {
+  return (side === 'A' ? m.teamA : m.teamB).filter(Boolean).map(players.nameOf)
+}
+
+/** Quiénes juegan en un equipo: "Pato / Yayo" (o el nombre del equipo si todavía no hay nadie). */
+export function teamPlayers(m: TrucoMatch, side: Side, players: FmoPlayers): string {
+  const names = teamNames(m, side, players)
+  if (names.length) return names.join(' / ')
+  return customTeamName(m, side) ?? (m.size === 1 ? (side === 'A' ? 'Jugador 1' : 'Jugador 2') : side === 'A' ? 'Equipo 1' : 'Equipo 2')
+}
+
+/** Nombre del equipo para mostrar: el nombre propio si le pusieron uno; si no, los que juegan ("Pato / Yayo"). */
 export function teamLabel(m: TrucoMatch, side: Side, players: FmoPlayers): string {
-  if (m.size === 1) return teamPlayers(m, side, players)
-  return side === 'A' ? m.nameA : m.nameB
+  return customTeamName(m, side) ?? teamPlayers(m, side, players)
 }
 
 // ---------- Fósforos ----------

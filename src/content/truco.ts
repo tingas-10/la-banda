@@ -12,6 +12,7 @@ export const TRUCO = {
   // A cuántos puntos: 30 (15 malas y 15 buenas) o 15 (sin malas ni buenas).
   aCuanto: [30, 15] as const,
   aCuantoDefault: 30 as 15 | 30,
+  // Los partidos viejos traían estos nombres por defecto: no se muestran, en su lugar van los que jugaron.
   equipoA: 'Nosotros',
   equipoB: 'Ellos',
 } as const

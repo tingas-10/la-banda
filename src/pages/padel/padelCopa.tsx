@@ -1,8 +1,7 @@
 // Look "noche de copa" de un torneo de pádel (primero: Tucán Open, 28/11/2026): negro obsidiana, oro trofeo,
 // bronce, verde cancha y blanco marfil; títulos en Barlow Condensed y lectura en Inter; chapitas metálicas
 // para el cuadro y los campeones; banner, trofeo y logo propios del torneo (rutas en `look`).
-import { Maximize, Minimize, X } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import type { ReactNode } from 'react'
 import { FORMATO_TORNEO } from '../../content/padel'
 import type { PadelTournament } from '../../data/types'
 import { formatPoints } from '../../domain/fmo'
@@ -81,8 +80,9 @@ export function CopaTable({ t, rows, players, qualify = 0, onGold }: { t: PadelT
   )
 }
 
-/** "Ver torneo completo" con el look de copa: logo y nombre, el cuadro con el trofeo y chapitas, y los grupos. */
-export function CopaFull({ t, st, players, full, toggleFull }: { t: PadelTournament; st: PadelTState; players: FmoPlayers; full: boolean; toggleFull: () => void }) {
+/** El torneo con el look de copa: logo y nombre, el cuadro con el trofeo y chapitas, y los grupos.
+ *  Es la vista de entrada del torneo y también la de pantalla completa. `actions` va arriba a la derecha y `cta` abajo del título. */
+export function CopaFull({ t, st, players, actions, cta, className = 'px-4 sm:px-8 pt-4 pb-12' }: { t: PadelTournament; st: PadelTState; players: FmoPlayers; actions?: ReactNode; cta?: ReactNode; className?: string }) {
   const logo = lookAsset(t, 'logo')
   const live = allFixtures(st).filter((f) => f.live)
   const k = t.advance === 'all' ? Infinity : (t.advance ?? 0)
@@ -91,7 +91,7 @@ export function CopaFull({ t, st, players, full, toggleFull }: { t: PadelTournam
   const roundLabel = (n: number) => (n === 1 ? 'Final' : n === 2 ? 'Semis' : n === 4 ? 'Cuartos' : `Ronda de ${n * 2}`)
 
   return (
-    <div className="copa max-w-[1500px] mx-auto px-4 sm:px-8 pt-4 pb-12">
+    <div className={`copa max-w-[1500px] mx-auto ${className}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="copa-eyebrow">Pádel · Circuito de la banda</p>
@@ -103,15 +103,9 @@ export function CopaFull({ t, st, players, full, toggleFull }: { t: PadelTournam
             {meta} · {st.played} de {st.total} partidos
           </p>
         </div>
-        <div className="flex gap-2 shrink-0">
-          <button type="button" onClick={toggleFull} className="hidden sm:grid w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 place-items-center" aria-label={full ? 'Salir de pantalla completa' : 'Pantalla completa'}>
-            {full ? <Minimize size={20} /> : <Maximize size={20} />}
-          </button>
-          <Link to={`/padel/torneo/${t.id}`} className="grid w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 place-items-center" aria-label="Cerrar">
-            <X size={22} />
-          </Link>
-        </div>
+        {actions ? <div className="flex gap-2 shrink-0">{actions}</div> : null}
       </div>
+      {cta ? <div className="mt-4">{cta}</div> : null}
 
       {st.champion ? (
         <div className="mt-5 flex justify-center">
