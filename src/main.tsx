@@ -5,15 +5,11 @@ import App from './App'
 import { DataProvider } from './data/DataContext'
 import { MembersProvider } from './data/hooks'
 import './index.css'
-import { applyTheme } from './ui/theme'
+import { applyTheme, savedTheme } from './ui/theme'
 import { ToastProvider } from './ui/toast'
 
-try {
-  const saved = localStorage.getItem('cerrucho-theme')
-  applyTheme(saved === 'dark' || saved === 'light' ? saved : window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-} catch {
-  applyTheme('light')
-}
+// Oscuro por defecto; claro sólo si la persona lo eligió con el botón de arriba.
+applyTheme(savedTheme())
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

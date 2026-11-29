@@ -20,6 +20,7 @@ Que los cambios chicos salgan rápido por chat: editar el archivo correspondient
 | Golf: modalidades y sus textos, comisión inicial, puntos iniciales del ranking, plazo para corregir (48 h) | `src/content/golf.ts` |
 | Truco: puntos del ranking (+1,5 / −1), formatos (1 vs 1, 2 vs 2, 3 vs 3), a cuántos (15 o 30), nombres por defecto | `src/content/truco.ts` |
 | Colores, tipografía, radios, estilos globales | `src/index.css` |
+| Tema: oscuro por defecto (pedido de Agus 29/11/2026); claro sólo si la persona lo elige con el botón de arriba (`cerrucho-tema-elegido` en `localStorage`, se guarda sólo al tocar el botón) | `src/ui/theme.ts` |
 | Config de Firebase (pública por diseño; excepción autorizada por Agus) | `src/firebase/firebase.config.json` |
 | Reglas de seguridad (al cambiarlas: probar con `scripts/test-rules.mjs` y publicarlas, ver abajo) | `firestore.rules` |
 | Edición activa (slug/año/título) | `EDICION_ACTUAL` en `src/content/config.ts` |
