@@ -95,6 +95,11 @@ export function PadelTorneo({ results = false }: { results?: boolean }) {
               {isMember ? 'Tocá un partido cuando termina y anotá cómo salió. ' : ''}
               {st.played} de {st.total} partidos jugados
             </p>
+            {st.groups && st.knockout?.length ? (
+              <p className="text-[14px] text-[#f5f5f0]/70 mt-1">
+                {st.groups.every((g) => g.done) ? 'Las semis y la final están abajo de los grupos.' : 'Las semis y la final están abajo de los grupos y se habilitan cuando termina cada grupo.'}
+              </p>
+            ) : null}
           </div>
           <Link to={`/padel/torneo/${t.id}`} className="btn btn-copa w-full sm:w-auto">
             <Trophy size={18} /> Ver el torneo
@@ -357,10 +362,21 @@ function FixtureRow({ t, st, f, players, onOpen, showTitle }: { t: PadelTourname
           </div>
         )
       ) : !can && !r ? (
-        <p className="tiny muted mt-1">Se define cuando terminen los partidos de antes.</p>
+        <p className="tiny muted mt-1">{waitText(f, st)}</p>
       ) : null}
     </div>
   )
+}
+
+/** De qué depende un cruce que todavía no se puede jugar: "Se habilita cuando terminen el Grupo A y el Grupo B." */
+function waitText(f: PFixture, st: PadelTState): string {
+  if (f.stage === 'ko' && f.round > 0 && st.knockout) {
+    const n = st.knockout[f.round - 1].length
+    return `Se habilita cuando terminen ${n === 2 ? 'las semis' : n === 4 ? 'los cuartos' : n === 8 ? 'los octavos' : 'los cruces de antes'}.`
+  }
+  const groups = [...new Set([f.aLabel, f.bLabel].filter((l): l is string => !!l && /^\d+° /.test(l)).map((l) => l.replace(/^\d+° /, '')))].sort()
+  if (groups.length) return `Se habilita cuando ${groups.length > 1 ? 'terminen' : 'termine'} ${groups.map((g) => `el ${g}`).join(' y ')}.`
+  return 'Se habilita cuando terminen los partidos de antes.'
 }
 
 const MATCH_OPTIONS = (Object.keys(FORMATO_PARTIDO) as PadelFormat[]).map((k) => ({ value: k, label: FORMATO_PARTIDO[k].corto }))
