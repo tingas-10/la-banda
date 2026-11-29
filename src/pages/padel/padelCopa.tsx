@@ -10,6 +10,23 @@ import { allFixtures, fixtureTitle, type PRow, type PadelTState } from '../../do
 import type { FmoPlayers } from '../fmo/fmoShared'
 import { Bracket, ScoreBox, formatLabel, lookAsset, pairNames } from './padelTorneoShared'
 
+/** Encabezado con el look de copa (página de Torneos, pedido de Agus 29/11): título en oro y el trofeo del Tucán Open. */
+export function CopaHeader({ eyebrow = 'Pádel · Circuito de la banda', title, intro, actions }: { eyebrow?: string; title: ReactNode; intro?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="copa copa-bg relative overflow-hidden rounded-[22px] border border-[#d4af37]/60 px-5 pt-5 pb-6 sm:px-8 sm:pt-6 sm:pb-7 mb-4 shadow-[0_12px_30px_rgba(0,0,0,.35)]">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 pt-1">
+          <p className="copa-eyebrow">{eyebrow}</p>
+          <h1 className="copa-title copa-gold-text text-[56px] sm:text-[78px] leading-[0.9] mt-2.5">{title}</h1>
+          {intro ? <p className="text-[15px] text-[#f5f5f0]/80 mt-3 max-w-xl leading-relaxed">{intro}</p> : null}
+        </div>
+        <img src={import.meta.env.BASE_URL + 'padel/tucan/trofeo.webp'} alt="" aria-hidden className="shrink-0 h-[150px] sm:h-[190px] w-auto -mr-1 drop-shadow-[0_10px_24px_rgba(212,175,55,.4)]" />
+      </div>
+      {actions ? <div className="flex gap-2 flex-wrap mt-5 [&>*]:flex-1 sm:[&>*]:flex-none">{actions}</div> : null}
+    </div>
+  )
+}
+
 /** Banner del torneo, con borde de oro. */
 export function CopaBanner({ t, className = '' }: { t: PadelTournament; className?: string }) {
   const src = lookAsset(t, 'banner')
