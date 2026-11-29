@@ -163,6 +163,7 @@ const cases = [
   tc('miembro borra un partido de pádel', 'ana', 'delete', '/padelMatches/x', 'ALLOW', { existing: { bestOf: 3 } }),
   tc('suspendido NO carga pádel', 'susp', 'create', '/padelMatches/x', 'DENY', { data: { bestOf: 3, status: 'DRAFT', pairA: ['', ''], pairB: ['', ''] } }),
   tc('miembro marca un partido de torneo en cancha', 'ana', 'create', '/padelMatches/x', 'ALLOW', { data: { bestOf: 1, games: 4, status: 'LIVE', pairA: ['a', 'b'], pairB: ['c', 'd'], tournamentId: 't1' } }),
+  tc('miembro carga el resultado de un partido de torneo que marcó otro', 'ana', 'update', '/padelMatches/x', 'ALLOW', { existing: { bestOf: 1, games: 4, status: 'LIVE', pairA: ['a', 'b'], pairB: ['c', 'd'], tournamentId: 't1', createdBy: 'owner' }, data: { bestOf: 1, games: 4, status: 'PLAYED', pairA: ['a', 'b'], pairB: ['c', 'd'], tournamentId: 't1', createdBy: 'owner', updatedBy: 'm-ana' } }),
   tc('miembro NO carga un set a 5 games', 'ana', 'create', '/padelMatches/x', 'DENY', { data: { bestOf: 1, games: 5, status: 'PLAYED', pairA: ['a', 'b'], pairB: ['c', 'd'] } }),
   tc('visitante lee un torneo de pádel', null, 'get', '/padelTournaments/t1', 'ALLOW', { existing: { name: 'Tucan Open' } }),
   tc('miembro arma un torneo de pádel', 'ana', 'create', '/padelTournaments/t1', 'ALLOW', { data: { name: 'Tucan Open', format: 'groups', createdBy: 'm-ana' } }),

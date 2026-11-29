@@ -2,9 +2,9 @@
 // Todo se calcula de los partidos: si se corrige un resultado, la tabla y el cuadro se acomodan solos.
 // Con el look de copa (Tucán Open, pedido de Agus del 29/11): se entra a la vista del torneo completo y el botón
 // "Cargar resultados" lleva a esta misma página con las fechas y los partidos para anotar (/resultados).
-import { ClipboardPen, Maximize2, Pencil, Trash2, Trophy } from 'lucide-react'
+import { ClipboardPen, LogIn, Maximize2, Pencil, Trash2, Trophy } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { FORMATO_PARTIDO, FORMATO_TORNEO } from '../../content/padel'
 import { useSession } from '../../data/DataContext'
 import { errorText } from '../../data/actions'
@@ -69,7 +69,7 @@ export function PadelTorneo({ results = false }: { results?: boolean }) {
             }
             cta={
               <Link to={`/padel/torneo/${t.id}/resultados`} className="btn btn-copa w-full sm:w-auto !min-h-[50px] !text-base">
-                <ClipboardPen size={19} /> {isMember ? 'Cargar resultados' : 'Ver partidos'}
+                <ClipboardPen size={19} /> Cargar resultados
               </Link>
             }
           />
@@ -89,11 +89,10 @@ export function PadelTorneo({ results = false }: { results?: boolean }) {
             <p className="copa-eyebrow">{meta}</p>
             <div className="flex items-center gap-2 mt-1">
               {logo ? <img src={logo} alt="" className="w-11 h-11 shrink-0" /> : null}
-              <h1 className="copa-title text-[32px] sm:text-[48px] truncate">{isMember ? 'Cargar resultados' : 'Partidos'}</h1>
+              <h1 className="copa-title text-[32px] sm:text-[48px] truncate">Cargar resultados</h1>
             </div>
             <p className="text-[14px] text-[#f5f5f0]/70 mt-1">
-              {isMember ? 'Tocá un partido cuando termina y anotá cómo salió. ' : ''}
-              {st.played} de {st.total} partidos jugados
+              Cualquiera de la banda lo carga: tocá el partido cuando termina y anotá cómo salió. {st.played} de {st.total} partidos jugados.
             </p>
             {st.groups && st.knockout?.length ? (
               <p className="text-[14px] text-[#f5f5f0]/70 mt-1">
@@ -104,6 +103,7 @@ export function PadelTorneo({ results = false }: { results?: boolean }) {
           <Link to={`/padel/torneo/${t.id}`} className="btn btn-copa w-full sm:w-auto">
             <Trophy size={18} /> Ver el torneo
           </Link>
+          {!isMember ? <LoginToLoad /> : null}
           {st.champion ? (
             <div className="copa-plate gold w-full px-5 py-2.5 text-center">
               <p className="copa-eyebrow !text-[#5c4614]">Campeones</p>
@@ -294,6 +294,7 @@ function RulesList({ t }: { t: PadelTournament }) {
 /** Un cruce: las parejas, el resultado y, para los de la banda, cargar el resultado o marcar que están en cancha. */
 function FixtureRow({ t, st, f, players, onOpen, showTitle }: { t: PadelTournament; st: PadelTState; f: PFixture; players: FmoPlayers; onOpen: () => void; showTitle?: boolean }) {
   const { isMember } = useSession()
+  const location = useLocation()
   const toggleLive = useLiveToggle(t)
   const [busy, setBusy] = useState(false)
   const r = f.result
@@ -361,9 +362,26 @@ function FixtureRow({ t, st, f, players, onOpen, showTitle }: { t: PadelTourname
             </Button>
           </div>
         )
+      ) : can && !r ? (
+        <Link to="/entrar" state={{ from: location.pathname }} className="btn btn-sm btn-lime mt-2">
+          <LogIn size={15} /> Entrá para cargar el resultado
+        </Link>
       ) : !can && !r ? (
         <p className="tiny muted mt-1">{waitText(f, st)}</p>
       ) : null}
+    </div>
+  )
+}
+
+/** Sin sesión no se puede anotar: aviso con el botón para entrar, que después vuelve a esta página. */
+function LoginToLoad() {
+  const location = useLocation()
+  return (
+    <div className="w-full rounded-xl border border-[#d4af37]/60 bg-[#d4af37]/10 p-3.5 flex items-center justify-between gap-3 flex-wrap">
+      <p className="text-[14px] text-[#f5f5f0]/90">Para cargar resultados, entrá con tu usuario. Después volvés directo acá.</p>
+      <Link to="/entrar" state={{ from: location.pathname }} className="btn btn-copa btn-sm">
+        <LogIn size={16} /> Entrar
+      </Link>
     </div>
   )
 }
