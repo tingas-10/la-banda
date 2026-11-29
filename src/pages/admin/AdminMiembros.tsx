@@ -1,6 +1,6 @@
 // Miembros y accesos: usuario y contraseña de cada uno, presidente, participación y altas/bajas.
 // Las contraseñas no se guardan en ningún lado: se muestran una sola vez al crearlas para pasarlas por WhatsApp.
-import { Copy, KeyRound, Plus, ShieldCheck, UserPlus } from 'lucide-react'
+import { Copy, KeyRound, Plus, ShieldCheck, UserPlus, Users } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { VAO_ACTIVO } from '../../content/premios'
 import { useSession } from '../../data/DataContext'
@@ -10,7 +10,7 @@ import { useCollection, useDoc, useEdition, useMembers } from '../../data/hooks'
 import { P } from '../../data/paths'
 import { OWNER_ID, newMember, slugify } from '../../data/seed'
 import type { LoginDoc, Member, MemberPrivate, RolesConfig } from '../../data/types'
-import { generatePassword, normalizeUsername } from '../../domain/accounts'
+import { generatePassword, normalizeUsername, validatePassword } from '../../domain/accounts'
 import { Button, Card, ConfirmDialog, Field, Input, Loading, MemberAvatar, Modal, Notice, Pill } from '../../ui/components'
 import { useToast } from '../../ui/toast'
 
@@ -20,8 +20,33 @@ interface Credential {
   password: string
 }
 
+/** Ventana para elegir la contraseña que van a tener todos. Con su propio estado, así escribir no re-dibuja toda la pantalla. */
+function ResetAllModal({ count, onClose, onRun }: { count: number; onClose: () => void; onRun: (password: string) => void }) {
+  const [password, setPassword] = useState('')
+  const problem = validatePassword(password)
+  return (
+    <Modal open onClose={onClose} title="Misma contraseña para todos">
+      <Field label="Contraseña nueva" id="ra-pass" hint="Mínimo 6 caracteres. La misma para todos.">
+        <Input id="ra-pass" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} />
+      </Field>
+      <Notice tone="warn">Se resetean {count} usuarios (a vos no). La contraseña de cada uno deja de servir y todos tienen que volver a entrar. Con la misma contraseña, cualquiera puede entrar como otro.</Notice>
+      <Button variant="gold" className="w-full mt-3" disabled={!!problem} onClick={() => onRun(password)}>
+        <KeyRound size={16} /> Resetear a los {count}
+      </Button>
+      {password && problem ? <p className="tiny muted mt-2">{problem}</p> : null}
+    </Modal>
+  )
+}
+
 function credentialsText(list: Credential[]): string {
   const url = window.location.href.split('#')[0]
+  const same = list.length > 1 && list.every((c) => c.password === list[0].password)
+  if (same)
+    return (
+      `Cambié las contraseñas de la app de La Banda. Ahora todos entran con la misma: *${list[0].password}*\n\nEl usuario de cada uno:\n` +
+      list.map((c) => `${c.alias}: *${c.username}*`).join('\n') +
+      `\n\nSe entra en ${url}#/entrar. Desde tu perfil podés cambiar la contraseña por una tuya.`
+    )
   return list.map((c) => `${c.alias}: usuario *${c.username}* · contraseña *${c.password}*`).join('\n') + `\n\nEntrás en ${url}#/entrar (después podés cambiar la contraseña).`
 }
 
@@ -40,12 +65,15 @@ export function AdminMiembros() {
   const [loginFor, setLoginFor] = useState<{ m: Member; mode: 'create' | 'reset' } | null>(null)
   const [shown, setShown] = useState<Credential[] | null>(null)
   const [bulkProgress, setBulkProgress] = useState<string | null>(null)
+  const [resetAllOpen, setResetAllOpen] = useState(false)
   const [confirm, setConfirm] = useState<{ m: Member; action: 'remove-login' | 'delete' } | null>(null)
   const [adminFor, setAdminFor] = useState<Member | null>(null)
 
   if (members.loading) return <Loading />
   const usernameOf = (id: string) => privById[id]?.username || ''
   const withoutLogin = members.list.filter((m) => m.status !== 'suspended' && !usernameOf(m.id) && m.id !== OWNER_ID)
+  // Para "misma contraseña para todos": los que tienen usuario, menos Agus y quien está usando la pantalla.
+  const withLogin = members.list.filter((m) => m.status !== 'suspended' && !!usernameOf(m.id) && m.id !== OWNER_ID && m.id !== memberId)
   const f = filter.trim().toLowerCase()
   const list = members.list.filter((m) => !f || m.alias.toLowerCase().includes(f) || (m.name ?? '').toLowerCase().includes(f) || usernameOf(m.id).includes(f))
 
@@ -93,6 +121,27 @@ export function AdminMiembros() {
       toast.ok(`${out.length} usuarios creados`)
     } catch (e) {
       toast.error(`Se cortó en el ${out.length + 1}: ${errorText(e)}`)
+    } finally {
+      setBulkProgress(null)
+      if (out.length) setShown(out)
+    }
+  }
+
+  /** Misma contraseña para todos (pedido de Agus, 29/11/2026): la resetea uno por uno y arma el mensaje para el grupo. */
+  async function bulkReset(password: string) {
+    const out: Credential[] = []
+    setResetAllOpen(false)
+    try {
+      for (let i = 0; i < withLogin.length; i++) {
+        const m = withLogin[i]
+        setBulkProgress(`Reseteando ${i + 1} de ${withLogin.length}: ${m.alias}…`)
+        await resetMemberPassword(db, auth, m.id, password)
+        out.push({ alias: m.alias, username: usernameOf(m.id), password })
+      }
+      await logAudit(db, slug, memberId!, 'login.reset.bulk', `${out.length} usuarios`)
+      toast.ok(`Listo: ${out.length} contraseñas nuevas`)
+    } catch (e) {
+      toast.error(`Se cortó en el ${out.length + 1}: ${errorText(e)}. Los anteriores ya tienen la nueva.`)
     } finally {
       setBulkProgress(null)
       if (out.length) setShown(out)
@@ -199,6 +248,19 @@ export function AdminMiembros() {
           </div>
         </div>
       </Card>
+
+      {isAgus && withLogin.length ? (
+        <Card>
+          <p className="h3 mb-1">Misma contraseña para todos</p>
+          <p className="tiny muted mb-2">Les pone la misma contraseña a los {withLogin.length} que tienen usuario (a vos no) y te arma el mensaje para el grupo. Cada uno tiene que volver a entrar con la nueva.</p>
+          <Button variant="line" onClick={() => setResetAllOpen(true)} loading={!!bulkProgress && bulkProgress.startsWith('Reseteando')} disabled={!!bulkProgress}>
+            <Users size={16} /> Resetear a todos
+          </Button>
+          {bulkProgress && bulkProgress.startsWith('Reseteando') ? <p className="tiny muted mt-2">{bulkProgress}</p> : null}
+        </Card>
+      ) : null}
+
+      {resetAllOpen ? <ResetAllModal count={withLogin.length} onClose={() => setResetAllOpen(false)} onRun={(pw) => void bulkReset(pw)} /> : null}
 
       <Card>
         <p className="h3 mb-2">Sumar a alguien</p>
