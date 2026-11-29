@@ -2,7 +2,7 @@
 
 La web permanente de la banda: portada, **Comida anual** (fecha con calendario, lugar y comida con 👍/👎, bebidas, amigo invisible, premios, agenda y tareas), **FMO** (fútbol de la banda) y **Cumpleaños**. Pensada para usarse desde el celular.
 
-- **Web:** https://tingas-10.github.io/cerrucho-comida-anual-2026/
+- **Web:** https://tingas-10.github.io/la-banda/ (el link viejo, /cerrucho-comida-anual-2026/, redirige acá)
 - **Hosting:** GitHub Pages (se publica solo con cada push a `main`).
 - **Datos y acceso:** Firebase plan gratis (Auth + Firestore). Sin Firebase, la web corre en **modo demostración** con datos ficticios y nada se guarda.
 - **Fotos de la galería:** viven en el repo (`public/galeria/`). Las fotos de perfil se guardan chiquitas (160 px) dentro de Firestore, sin costo.
