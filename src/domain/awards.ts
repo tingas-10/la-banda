@@ -33,7 +33,9 @@ function winnerOrDeserted(key: string): 'WINNER' | 'DESERTED' {
   return key === NOBODY ? 'DESERTED' : 'WINNER'
 }
 
-export function resolveRound1(counts: Counts, margin = MARGEN_PRIMERA_RONDA): Round1Resolution {
+/** Primera vuelta. `mode`: 'within' = al ballotage pasan todos los que quedaron a menos de `margin` del primero;
+ *  'top2' = pasan los dos primeros y los que empatan con el segundo. */
+export function resolveRound1(counts: Counts, margin = MARGEN_PRIMERA_RONDA, mode: 'within' | 'top2' = 'within'): Round1Resolution {
   const voted = Object.entries(counts).filter(([, n]) => n > 0)
   if (voted.length === 0) return { outcome: 'NO_VOTES', counts }
   if (voted.length === 1) {
@@ -48,7 +50,7 @@ export function resolveRound1(counts: Counts, margin = MARGEN_PRIMERA_RONDA): Ro
     return { outcome: winnerOrDeserted(key), winner: key === NOBODY ? undefined : key, counts }
   }
   const finalists = voted
-    .filter(([, n]) => leaderVotes - n < margin)
+    .filter(([, n]) => (mode === 'top2' ? n >= secondVotes : leaderVotes - n < margin))
     .map(([k]) => k)
     .sort()
   return { outcome: 'RUNOFF_REQUIRED', finalists, counts }

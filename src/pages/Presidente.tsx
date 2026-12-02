@@ -5,7 +5,7 @@
 import { CalendarDays, Check, Gift, MapPin, PartyPopper, ThumbsDown, ThumbsUp, Trophy, UtensilsCrossed } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { REGALO_MIN_PARTICIPANTES } from '../content/config'
-import { MARGEN_PRIMERA_RONDA, VAO_ACTIVO } from '../content/premios'
+import { VAO_ACTIVO } from '../content/premios'
 import { useSession } from '../data/DataContext'
 import { errorText, setDecision } from '../data/actions'
 import { countAward, needsCount, openAwardsVoting, openRunoffs } from '../data/awards'
@@ -20,6 +20,7 @@ import { summarizeDates } from '../domain/polls'
 import { Button, Card, ConfirmDialog, Field, Input, Loading, Notice, PageHeader, Pill } from '../ui/components'
 import { useToast } from '../ui/toast'
 import { awardTitle } from './Premios'
+import { AwardsEditor } from './PremiosConfig'
 
 const SEMANA = 7 * 24 * 3600000
 
@@ -347,7 +348,7 @@ function AwardsBox({ edition }: { edition: Edition }) {
   const [counted, setCounted] = useState<{ done: number; runoff: number } | null>(null)
   const { busy, run } = useRun()
   const voters = members.active.filter((m) => m.participating).map((m) => m.id)
-  const list = awards.filter((a) => a.enabled && (VAO_ACTIVO || a.eligibility !== 'VAO'))
+  const list = awards.filter((a) => a.enabled && a.state !== 'VOID' && (VAO_ACTIVO || a.eligibility !== 'VAO'))
   const openable = list.filter((a) => a.state === 'DRAFT' && a.eligibility !== 'VAO')
   const voting = list.filter((a) => a.state === 'ROUND1_OPEN' || a.state === 'ROUND2_OPEN')
   const closeAt = voting.map((a) => (a.state === 'ROUND2_OPEN' ? a.round2 : a.round1)?.closeAt ?? 0).sort((x, y) => x - y)[0]
@@ -359,23 +360,12 @@ function AwardsBox({ edition }: { edition: Edition }) {
   const liveVoting = voting.length > 0 && closeAt > now
   const inRunoff = voting.some((a) => a.state === 'ROUND2_OPEN')
   const shown = list.filter((a) => a.eligibility !== 'VAO').sort((a, b) => a.order - b.order)
-  const nextDay = localToMs(closeDate, '12:00')
+  // Categorías y reglas: las arman el presidente y Agus (pedido de Agus, 2/12/2026)
   const categories = (
-    <div className="mb-3">
-      <p className="label">{started ? 'Categorías' : `Se votan estas ${shown.length} categorías`}</p>
-      <ul className="grid gap-1.5">
-        {shown.map((a) => (
-          <li key={a.code} className="small">
-            <b>{awardTitle(a, edition.year)}</b>
-            {a.description ? <span className="muted"> · {a.description}</span> : null}
-          </li>
-        ))}
-      </ul>
-      <p className="tiny muted mt-2">
-        Ballotage: si el primero le saca {MARGEN_PRIMERA_RONDA - 1} votos o menos al segundo
-        {!started && nextDay ? `, se vota el ${fmtDayLong(nextDay + 24 * 3600000).toLowerCase()}` : ''}. Cuando cierra, contás los votos acá mismo y, si hace falta, abrís el ballotage. También lo puede hacer Agus.
-      </p>
-    </div>
+    <>
+      <AwardsEditor edition={edition} awards={shown} all={awards} />
+      <p className="tiny muted mb-3">Cuando cierra la votación, contás los votos acá mismo y, si hace falta, abrís el ballotage. También lo puede hacer Agus.</p>
+    </>
   )
 
   return (
@@ -454,7 +444,7 @@ function AwardsBox({ edition }: { edition: Edition }) {
         open={open}
         onClose={() => setOpen(false)}
         title="Abrir la votación de premios"
-        text={`Se abren ${openable.length} categorías desde ahora hasta el ${closeDate ? fmtDayLong(localToMs(closeDate, '23:59') ?? null) : '…'} a las 23:59.`}
+        text={`${openable.length === 1 ? 'Se abre una categoría' : `Se abren ${openable.length} categorías`} desde ahora hasta el ${closeDate ? fmtDayLong(localToMs(closeDate, '23:59') ?? null) : '…'} a las 23:59.`}
         confirmLabel="Abrir"
         loading={busy}
         onConfirm={async () => {

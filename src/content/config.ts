@@ -31,8 +31,6 @@ export const TEXTOS = {
   heroConFecha: 'Ya hay fecha. Confirmá si venís y sumate a lo que falta.',
   votoPrivado:
     'Tu voto no se muestra al grupo. Agus puede acceder a información reservada para resolver incidencias.',
-  premiosRegla:
-    'Un voto por categoría. Si el primero le saca tres votos o menos al segundo, hay ballotage entre todas las opciones que quedaron a tres votos o menos del primero (también "Nadie lo merece"). En el ballotage gana el más votado; si empatan, es EMPATE. Podés votarte a vos mismo.',
   galeriaVacia: 'Este álbum espera sus primeras fotos.',
   archivoVacio: 'Todavía no cargamos premios de otros años.',
   noLlego: 'No llego',

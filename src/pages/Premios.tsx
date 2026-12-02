@@ -2,9 +2,10 @@
 // los ve sólo Agus y los anuncia en la comida. Acá cada uno ve el estado y su propio voto.
 import { useMemo, useState } from 'react'
 import { TEXTOS } from '../content/config'
-import { NOBODY, NOBODY_LABEL, VAO_ACTIVO } from '../content/premios'
+import { NOBODY, NOBODY_LABEL, VAO_ACTIVO, reglasTexto } from '../content/premios'
 import { useSession } from '../data/DataContext'
 import { errorText } from '../data/actions'
+import { awardRulesOf } from '../data/awards'
 import { DataError } from '../data/adapter'
 import { useCollection, useDocs, useEdition, useMembers, useNow } from '../data/hooks'
 import { P } from '../data/paths'
@@ -48,10 +49,17 @@ export function Premios() {
 
   if (loading || !edition) return <Loading />
 
+  const rules = awardRulesOf(edition)
+  // Con las reglas actuales: si sacaron "Nadie lo merece" o votarse a uno mismo, ese voto ya no vale
+  const valid = (k: string) => (rules.allowNobody || k !== NOBODY) && (rules.allowSelf || k !== memberId)
   const isElector = (a: Award) => !!memberId && a.electorate.includes(memberId)
-  const myChoice = (a: Award, round: 1 | 2) => {
+  const rawChoice = (a: Award, round: 1 | 2) => {
     const b = ballots[P.ballot(slug, a.code, memberId ?? '')]
     return round === 2 ? (b?.r2 ?? null) : (b?.r1 ?? null)
+  }
+  const myChoice = (a: Award, round: 1 | 2) => {
+    const c = rawChoice(a, round)
+    return c && valid(c) ? c : null
   }
   const openNow = list.filter((a) => awardPhase(a, now).phase === 'open')
   const completed = openNow.filter((a) => isElector(a) && myChoice(a, awardPhase(a, now).round)).length
@@ -106,7 +114,12 @@ export function Premios() {
 
       <details className="mb-4">
         <summary className="small font-semibold cursor-pointer min-h-[40px] flex items-center">Cómo funciona</summary>
-        <p className="small muted mt-2">{TEXTOS.premiosRegla}</p>
+        <ul className="small muted mt-2 grid gap-1 list-disc pl-5">
+          <li>Un voto por categoría.</li>
+          {reglasTexto(rules).map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ul>
         <p className="small muted mt-1">Tu voto no se muestra a nadie de la banda. Los resultados los ve sólo Agus.</p>
       </details>
 
@@ -120,7 +133,8 @@ export function Premios() {
           const canVote = isMember && phase === 'open' && isElector(a)
           const options =
             round === 2 ? stableShuffle(a.finalists ?? [], (memberId ?? 'visita') + a.code) : [...a.candidates].sort((x, y) => members.aliasOf(x).localeCompare(members.aliasOf(y), 'es'))
-          const includeNobody = round === 1 || (a.finalists ?? []).includes(NOBODY)
+          const includeNobody = rules.allowNobody && (round === 1 || (a.finalists ?? []).includes(NOBODY))
+          const lost = isMember && !chosen && !!rawChoice(a, round)
           return (
             <Card key={a.code} className="mb-4">
               <div className="flex items-start justify-between gap-3">
@@ -144,7 +158,7 @@ export function Premios() {
                 <>
                   <div className="grid sm:grid-cols-2 gap-2 mt-4" role="radiogroup" aria-label={a.label}>
                     {options
-                      .filter((k) => k !== NOBODY)
+                      .filter((k) => k !== NOBODY && (rules.allowSelf || k !== memberId))
                       .map((k) => (
                         <button key={k} type="button" role="radio" aria-checked={chosen === k} className="choice" disabled={busy === a.code} onClick={() => void vote(a, k)}>
                           <MemberAvatar id={k} size={30} />
@@ -161,6 +175,8 @@ export function Premios() {
                   <p className="tiny mt-3" aria-live="polite">
                     {chosen ? (
                       <span className="text-ok font-semibold">✓ Votaste a {members.aliasOf(chosen)}. Podés cambiarlo hasta el cierre.</span>
+                    ) : lost ? (
+                      <span className="text-warn font-semibold">Cambiaron las reglas y tu voto ya no vale. Votá de nuevo.</span>
                     ) : (
                       <span className="muted">Todavía no votaste.</span>
                     )}

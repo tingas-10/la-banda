@@ -43,3 +43,32 @@ export const NOBODY_LABEL = 'Nadie lo merece'
 // Diferencia mínima entre primero y segundo para ganar en primera ronda. Con 4 (audio de Agus, 1/12/2026):
 // si el primero le saca 3 votos o menos al segundo, hay ballotage entre los que quedaron a 3 o menos del primero.
 export const MARGEN_PRIMERA_RONDA = 4
+
+// Reglas de los premios. Las cambian el presidente y Agus desde el panel del presidente (pedido de Agus, 2/12/2026)
+// y se guardan en `editions/{slug}.awardRules`. Estos son los valores si nadie las tocó.
+export interface AwardRules {
+  margin: number // el primero gana directo si le saca esta diferencia o más al segundo (ballotage con margin - 1 o menos)
+  finalists: 'within' | 'top2' // al ballotage: todos los que quedaron cerca del primero, o sólo los dos primeros
+  allowNobody: boolean // "Nadie lo merece" es una opción
+  allowSelf: boolean // cada uno se puede votar a sí mismo
+}
+
+export const REGLAS_PREMIOS_INICIALES: AwardRules = { margin: MARGEN_PRIMERA_RONDA, finalists: 'within', allowNobody: true, allowSelf: true }
+
+const votos = (n: number) => (n === 1 ? 'un voto' : `${n} votos`)
+
+/** Las reglas en castellano, una por renglón (página de Premios y panel del presidente). */
+export function reglasTexto(r: AwardRules): string[] {
+  const gap = r.margin - 1
+  return [
+    gap <= 0 ? 'Si el primero y el segundo empatan, hay ballotage.' : `Si el primero le saca ${votos(gap)} o menos al segundo, hay ballotage.`,
+    r.finalists === 'top2'
+      ? 'Al ballotage pasan los dos primeros y los que empaten con el segundo.'
+      : gap <= 0
+        ? 'Al ballotage pasan todos los empatados en el primer puesto.'
+        : `Al ballotage pasan todos los que quedaron a ${votos(gap)} o menos del primero.`,
+    'En el ballotage gana el más votado. Si empatan, queda empate.',
+    r.allowNobody ? `Se puede votar "${NOBODY_LABEL}".` : `No está la opción "${NOBODY_LABEL}".`,
+    r.allowSelf ? 'Te podés votar a vos mismo.' : 'No te podés votar a vos mismo.',
+  ]
+}

@@ -1,5 +1,6 @@
 // Tipos de los documentos guardados en Firestore (o en el modo demo).
 // Todas las fechas son milisegundos UTC (number). Importes en centavos (number).
+import type { AwardRules } from '../content/premios'
 
 export type Role = 'owner' | 'member'
 export type MemberStatus = 'draft' | 'active' | 'suspended'
@@ -148,6 +149,7 @@ export interface Edition {
   decisions: Record<string, DecisionInfo>
   companionsEnabled: boolean
   vaoRosterConfirmed: boolean
+  awardRules?: Partial<AwardRules> // reglas de los premios; lo que falta toma REGLAS_PREMIOS_INICIALES
   dietarySummary?: Record<string, number> | null
   news: Array<{ at: number; text: string }>
   createdAt: number

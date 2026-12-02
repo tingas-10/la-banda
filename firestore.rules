@@ -257,7 +257,7 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isAdmin();
       // El presidente confirma fecha, lugar y comida.
-      allow update: if isPresident() && onlyKeys(['date', 'venue', 'menu', 'decisions', 'planVersion', 'state', 'news', 'updatedAt']);
+      allow update: if isPresident() && onlyKeys(['date', 'venue', 'menu', 'decisions', 'planVersion', 'state', 'news', 'awardRules', 'updatedAt']);
 
       function edition() {
         return get(/databases/$(database)/documents/editions/$(slug)).data;
@@ -322,6 +322,14 @@ service cloud.firestore {
           && onlyKeys(['state', 'updatedAt', 'version']);
         allow update: if isPresident() && resource.data.state == 'RUNOFF_READY' && request.resource.data.state == 'ROUND2_OPEN'
           && onlyKeys(['state', 'finalists', 'round2', 'updatedAt', 'version']);
+        // También arma las categorías (pedido de Agus, 2/12/2026): crea sin abrir, edita nombre, descripción y orden,
+        // borra las que no se abrieron y anula las abiertas o contadas.
+        allow create: if isPresident() && request.resource.data.state == 'DRAFT'
+          && request.resource.data.candidates.size() == 0 && request.resource.data.electorate.size() == 0;
+        allow delete: if isPresident() && resource.data.state == 'DRAFT';
+        allow update: if isPresident() && onlyKeys(['label', 'description', 'anioSiguiente', 'order', 'updatedAt']);
+        allow update: if isPresident() && resource.data.state != 'VOID' && request.resource.data.state == 'VOID'
+          && request.resource.data.enabled == false && onlyKeys(['state', 'enabled', 'updatedAt', 'version']);
 
         // La ronda en juego ya cerró por fecha y falta contarla.
         function closedUncounted(a) {

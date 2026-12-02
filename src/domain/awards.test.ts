@@ -43,6 +43,22 @@ describe('premios · conteo', () => {
   it('con margen 3 (especificación original), 3 de diferencia gana directo', () => {
     expect(resolveRound1({ A: 10, B: 7, C: 1 }, 3).outcome).toBe('WINNER')
   })
+  it('sólo los dos primeros: pasan el primero y el segundo aunque haya otros cerca', () => {
+    const r = resolveRound1({ A: 8, B: 7, C: 6, D: 6, E: 5 }, 4, 'top2')
+    expect(r.outcome).toBe('RUNOFF_REQUIRED')
+    expect(r.finalists).toEqual(['A', 'B'])
+  })
+  it('sólo los dos primeros: si empatan en el segundo puesto, pasan todos esos', () => {
+    const r = resolveRound1({ A: 8, B: 6, C: 6, D: 2 }, 4, 'top2')
+    expect(r.finalists).toEqual(['A', 'B', 'C'])
+  })
+  it('sólo los dos primeros: con diferencia suficiente igual gana directo', () => {
+    expect(resolveRound1({ A: 9, B: 5, C: 4 }, 4, 'top2').outcome).toBe('WINNER')
+  })
+  it('margen 1: sólo hay ballotage si empatan arriba', () => {
+    expect(resolveRound1({ A: 6, B: 5 }, 1).outcome).toBe('WINNER')
+    expect(resolveRound1({ A: 6, B: 6, C: 5 }, 1).finalists).toEqual(['A', 'B'])
+  })
   it('margen 2 abre ballotage con todos los que están dentro', () => {
     const r = resolveRound1({ A: 8, B: 7, C: 6, D: 6, E: 5 }, 3)
     expect(r.outcome).toBe('RUNOFF_REQUIRED')
