@@ -4,13 +4,12 @@ import { useMemo, useState } from 'react'
 import { BALLOTAGE_HORAS } from '../../content/config'
 import { NOBODY, VAO_ACTIVO } from '../../content/premios'
 import { useSession } from '../../data/DataContext'
-import { errorText, logAudit, pushNews } from '../../data/actions'
+import { errorText, logAudit } from '../../data/actions'
 import { DataError } from '../../data/adapter'
-import { openAwardsVoting } from '../../data/awards'
+import { countAward, openAwardsVoting, openRunoffs as openRunoffAwards } from '../../data/awards'
 import { useCollection, useDocs, useEdition, useMembers, useNow } from '../../data/hooks'
 import { P } from '../../data/paths'
 import type { Award, Ballot, SealedResult } from '../../data/types'
-import { countBallots, resolveRound1, resolveRound2 } from '../../domain/awards'
 import { fmtDateTime, localToMs, msToLocalParts, timeLeft } from '../../domain/format'
 import { Button, Card, ConfirmDialog, Field, Input, Loading, Modal, Notice, Pill, Textarea } from '../../ui/components'
 import { useToast } from '../../ui/toast'
@@ -90,41 +89,12 @@ export function AdminPremios() {
 
   /** Cuenta las boletas y guarda el resultado sellado (sólo Agus lo puede leer). */
   async function closeCategory(a: Award, round: 1 | 2) {
-    const ballots = await db.getCollection<Ballot>(P.ballots(slug, a.code))
-    const electorate = new Set(a.electorate)
-    const valid = ballots.filter((b) => electorate.has(b.id))
-    const allowed = new Set(round === 1 ? [...a.candidates, NOBODY] : (a.finalists ?? []))
-    const choices = valid.map((b) => (round === 1 ? b.r1 : b.r2))
-    const counts = countBallots(choices, allowed)
-    const participation = choices.filter((c) => c && allowed.has(c)).length
-    let sealed: SealedResult
-    if (round === 1) {
-      const r = resolveRound1(counts)
-      sealed = { round: 1, counts, outcome: r.outcome, winner: r.winner ?? null, finalists: r.finalists, participation, electorateSize: a.electorate.length, computedAt: Date.now() }
-    } else {
-      const r = resolveRound2(counts)
-      sealed = { round: 2, counts, outcome: r.outcome, winner: r.winner ?? null, tied: r.tied, participation, electorateSize: a.electorate.length, computedAt: Date.now() }
-    }
-    await db.runTransaction(async (tx) => {
-      const cur = await tx.get<Award>(P.award(slug, a.code))
-      if (!cur) throw new DataError('NOT_FOUND')
-      if (cur.state !== (round === 1 ? 'ROUND1_OPEN' : 'ROUND2_OPEN')) return
-      tx.set(P.sealed(slug, a.code), sealed)
-      tx.update(P.award(slug, a.code), { state: sealed.outcome === 'RUNOFF_REQUIRED' ? 'RUNOFF_READY' : 'SEALED', updatedAt: Date.now(), version: cur.version + 1 })
-    })
-    await logAudit(db, slug, memberId!, round === 1 ? 'award.count1' : 'award.count2', a.code)
+    await countAward(db, slug, memberId!, a, round)
   }
 
   async function openRunoffs() {
     checkWindow()
-    const ready = list.filter((a) => a.state === 'RUNOFF_READY')
-    for (const a of ready) {
-      const sealed = await db.getDoc<SealedResult>(P.sealed(slug, a.code))
-      if (!sealed?.finalists?.length) continue
-      await db.updateDoc(P.award(slug, a.code), { state: 'ROUND2_OPEN', finalists: sealed.finalists, round2: { openAt: openAtMs, closeAt: closeAtMs }, updatedAt: Date.now(), version: a.version + 1 })
-    }
-    await pushNews(db, slug, `Ballotage de premios: abre ${fmtDateTime(openAtMs)} y cierra ${fmtDateTime(closeAtMs)}.`)
-    await logAudit(db, slug, memberId!, 'awards.runoff', `${ready.length} categorías`)
+    await openRunoffAwards(db, slug, memberId!, list, openAtMs, closeAtMs)
   }
 
   async function voidAward(a: Award, reason: string) {
@@ -184,7 +154,7 @@ export function AdminPremios() {
       <Notice>
         Los resultados <b>no se publican nunca</b>: los ves sólo vos (con tu usuario) y los anunciás en la comida. La banda ve únicamente si la votación está abierta y su propio voto.
       </Notice>
-      {!isAgus ? <Notice tone="warn">Contar votos y ver resultados es sólo para Agus.</Notice> : null}
+      {!isAgus ? <Notice tone="warn">Los resultados los ve sólo Agus. El presidente cuenta los votos y abre el ballotage desde su panel, sin ver quién ganó.</Notice> : null}
 
       <Card>
         <p className="h3 mb-1">Período de votación</p>

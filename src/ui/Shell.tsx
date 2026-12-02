@@ -55,14 +55,15 @@ export function PadelIcon({ size = 18 }: { size?: number }) {
   )
 }
 
-interface NavItem {
+export interface NavItem {
   to: string
   label: string
   icon: ReactNode
   end?: boolean
 }
 
-function useNav() {
+/** Menú de la web. Lo usan la barra lateral, la barra de abajo y las pantallas de cada sección (`src/pages/Secciones.tsx`). */
+export function useNav() {
   const { slug, isAdmin, isMember, canDecide } = useSession()
   const e = `/e/${slug}`
   const comida: NavItem[] = [
@@ -211,7 +212,7 @@ export function Shell({ children }: { children: ReactNode }) {
       }
       return next
     })
-  const [sheet, setSheet] = useState<'comida' | 'deportes' | 'mas' | null>(null)
+  const [sheet, setSheet] = useState<'deportes' | 'mas' | null>(null)
   const location = useLocation()
   useEffect(() => {
     setSheet(null)
@@ -220,8 +221,8 @@ export function Shell({ children }: { children: ReactNode }) {
 
   const comidaTitle = edition?.title ?? EDICION_ACTUAL.titulo
   const sideWidth = collapsed ? 64 : 248
-  const inComida = location.pathname.startsWith(nav.e)
-  const inDeportes = ['/fmo', '/padel', '/golf', '/truco'].some((x) => location.pathname.startsWith(x))
+  const inComida = location.pathname.startsWith(nav.e) || location.pathname === '/seccion/comida' || location.pathname === '/presidente'
+  const inDeportes = ['/fmo', '/padel', '/golf', '/truco', '/seccion/fmo', '/seccion/padel', '/seccion/golf', '/seccion/truco'].some((x) => location.pathname.startsWith(x))
   const tab = (active: boolean) => `flex-1 flex flex-col items-center gap-0.5 py-2 rounded-lg text-[12px] ${active ? 'text-accent font-bold bg-soft' : 'muted'}`
 
   return (
@@ -292,10 +293,10 @@ export function Shell({ children }: { children: ReactNode }) {
           <Home size={20} />
           Inicio
         </NavLink>
-        <button type="button" onClick={() => setSheet('comida')} className={tab(sheet === 'comida' || (sheet === null && inComida))}>
+        <NavLink to="/seccion/comida" className={() => tab(sheet === null && inComida)}>
           <UtensilsCrossed size={20} />
           Comida
-        </button>
+        </NavLink>
         <button type="button" onClick={() => setSheet('deportes')} className={tab(sheet === 'deportes' || (sheet === null && inDeportes))}>
           <Goal size={20} />
           Deportes
@@ -311,33 +312,29 @@ export function Shell({ children }: { children: ReactNode }) {
       </nav>
 
       {sheet ? (
-        <div className="md:hidden fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label={sheet === 'comida' ? comidaTitle : sheet === 'deportes' ? 'Deportes' : 'Más'}>
+        <div className="md:hidden fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label={sheet === 'deportes' ? 'Deportes' : 'Más'}>
           <div className="absolute inset-0 bg-black/50" onClick={() => setSheet(null)} aria-hidden />
           <div className="absolute bottom-0 left-0 right-0 card rounded-b-none p-4 safe-bottom pop-in max-h-[85dvh] overflow-y-auto">
             <div className="flex items-center justify-between mb-2">
-              <p className="h3">{sheet === 'comida' ? comidaTitle : sheet === 'deportes' ? 'Deportes' : 'Más'}</p>
+              <p className="h3">{sheet === 'deportes' ? 'Deportes' : 'Más'}</p>
               <button type="button" className="btn btn-line btn-sm" onClick={() => setSheet(null)} aria-label="Cerrar">
                 <X size={16} />
               </button>
             </div>
-            {sheet === 'comida' ? (
-              <div className="grid grid-cols-2 gap-1">
-                {nav.comida.map((i) => (
-                  <Item key={i.to} item={i} onClick={() => setSheet(null)} />
-                ))}
-              </div>
-            ) : sheet === 'deportes' ? (
+            {sheet === 'deportes' ? (
               <div className="grid gap-3">
                 {(
                   [
-                    ['FMO', nav.fmo],
-                    ['Pádel', nav.padel],
-                    ['Golf', nav.golf],
-                    ['Truco', nav.truco],
+                    ['FMO', 'fmo', nav.fmo],
+                    ['Pádel', 'padel', nav.padel],
+                    ['Golf', 'golf', nav.golf],
+                    ['Truco', 'truco', nav.truco],
                   ] as const
-                ).map(([title, items]) => (
+                ).map(([title, key, items]) => (
                   <div key={title}>
-                    <p className="eyebrow px-1 mb-1">{title}</p>
+                    <Link to={`/seccion/${key}`} className="eyebrow px-1 mb-1 inline-flex items-center gap-0.5 min-h-[32px]" onClick={() => setSheet(null)}>
+                      {title} <ChevronRight size={13} aria-hidden />
+                    </Link>
                     <div className="grid grid-cols-2 gap-1">
                       {items.map((i) => (
                         <Item key={i.to} item={i} onClick={() => setSheet(null)} />

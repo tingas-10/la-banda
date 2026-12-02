@@ -6,6 +6,7 @@ import { Agenda } from './pages/Agenda'
 import { AmigoInvisible } from './pages/AmigoInvisible'
 import { Archivo } from './pages/Archivo'
 import { BandaHome } from './pages/BandaHome'
+import { Seccion } from './pages/Secciones'
 import { Bebidas } from './pages/Bebidas'
 import { Comida } from './pages/Comida'
 import { Cumpleanos } from './pages/Cumpleanos'
@@ -76,6 +77,7 @@ export default function App() {
       ) : (
         <Routes>
           <Route path="/" element={<BandaHome />} />
+          <Route path="/seccion/:key" element={<Seccion />} />
           <Route path="/entrar" element={<Login />} />
           <Route path="/cumples" element={<Cumpleanos />} />
           <Route path="/perfil" element={<Perfil />} />

@@ -316,6 +316,18 @@ service cloud.firestore {
         // El presidente lanza la votación (sólo abrir la primera vuelta; contar y ver resultados no).
         allow update: if isPresident() && resource.data.state == 'DRAFT' && request.resource.data.state == 'ROUND1_OPEN'
           && onlyKeys(['state', 'candidates', 'electorate', 'round1', 'updatedAt', 'version']);
+        // Desde el 2/12/2026 el presidente también cuenta (cuando la ronda cerró) y abre el ballotage, sin ver resultados.
+        allow update: if isPresident() && closedUncounted(resource.data)
+          && (request.resource.data.state == 'SEALED' || (resource.data.state == 'ROUND1_OPEN' && request.resource.data.state == 'RUNOFF_READY'))
+          && onlyKeys(['state', 'updatedAt', 'version']);
+        allow update: if isPresident() && resource.data.state == 'RUNOFF_READY' && request.resource.data.state == 'ROUND2_OPEN'
+          && onlyKeys(['state', 'finalists', 'round2', 'updatedAt', 'version']);
+
+        // La ronda en juego ya cerró por fecha y falta contarla.
+        function closedUncounted(a) {
+          return (a.state == 'ROUND1_OPEN' && a.get('round1', null) != null && now() >= a.round1.closeAt)
+            || (a.state == 'ROUND2_OPEN' && a.get('round2', null) != null && now() >= a.round2.closeAt);
+        }
 
         function award() {
           return get(/databases/$(database)/documents/editions/$(slug)/awards/$(code)).data;
@@ -337,8 +349,10 @@ service cloud.firestore {
         }
 
         match /ballots/{memberId} {
-          // Cada uno ve sólo su boleta. Para contar, sólo Agus.
-          allow read: if isAgus() || (isActive() && memberId == myId());
+          // Cada uno ve sólo su boleta. Para contar: Agus, o el presidente sólo entre el cierre y el conteo
+          // (y mientras espera el ballotage, para sacar los finalistas). La pantalla del presidente no muestra votos.
+          allow read: if isAgus() || (isActive() && memberId == myId())
+            || (isPresident() && (closedUncounted(award()) || award().state == 'RUNOFF_READY'));
           // Boleta nueva: sólo el voto de la ronda abierta (la otra queda vacía).
           allow create: if isActive() && memberId == myId() && myId() in award().electorate
             && (
@@ -356,6 +370,8 @@ service cloud.firestore {
 
         match /private/{doc} {
           allow read, write: if isAgus();
+          // El presidente guarda el resultado al contar, pero no lo puede leer.
+          allow create, update: if isPresident() && doc == 'sealed' && closedUncounted(award());
         }
       }
 

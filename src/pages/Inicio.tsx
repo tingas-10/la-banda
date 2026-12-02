@@ -6,6 +6,7 @@ import { TEXTOS } from '../content/config'
 import { VAO_ACTIVO } from '../content/premios'
 import { FOTOS } from '../content/galeria'
 import { useSession } from '../data/DataContext'
+import { needsCount } from '../data/awards'
 import { electorateOf, useCollection, useDoc, useDocs, useEdition, useMembers, useNow } from '../data/hooks'
 import { P } from '../data/paths'
 import type { Award, Ballot, BeverageProfile, GiftCampaign, Member, Poll, PollResponse, Rsvp, Task } from '../data/types'
@@ -26,7 +27,7 @@ interface Pending {
 }
 
 export function Inicio() {
-  const { slug, memberId: sessionMemberId, isAdmin, isMember, isPresident } = useSession()
+  const { slug, memberId: sessionMemberId, isAdmin, isAgus, isMember, isPresident } = useSession()
   const memberId = isMember ? sessionMemberId : null
   const now = useNow()
   const { data: edition, loading } = useEdition()
@@ -73,13 +74,21 @@ export function Inicio() {
       const left = [d.fecha, d.lugar, d.menu].filter((x) => x?.status !== 'CONFIRMED').length + (gift.data && gift.data.drawVersion > 0 ? 0 : 1) + (awardsLeft ? 1 : 0)
       if (left) out.push({ key: 'president', title: 'Panel del presidente', text: 'Confirmá la fecha, el lugar y la comida, y lanzá el amigo invisible y los premios, cuando quieras. Todo desde un solo lugar.', to: '/presidente', closeAt: null, cta: 'Abrir el panel' })
     }
+    // Contar los votos y abrir el ballotage: el presidente o Agus, desde el panel del presidente.
+    if (isPresident || isAgus) {
+      const shown = awards.filter((a) => a.enabled && (VAO_ACTIVO || a.eligibility !== 'VAO'))
+      const toCount = shown.filter((a) => needsCount(a, now)).length
+      const runoff = shown.filter((a) => a.state === 'RUNOFF_READY').length
+      if (toCount || runoff)
+        out.push({ key: 'president-awards', title: toCount ? 'Premios: falta contar los votos' : 'Premios: falta abrir el ballotage', text: toCount ? 'Cerró la votación. Se cuentan con un botón.' : `${runoff === 1 ? 'Una categoría va' : `${runoff} categorías van`} a ballotage.`, to: '/presidente', closeAt: null, cta: 'Ir al panel' })
+    }
     for (const t of tasks) {
       const v = t.volunteers?.[memberId]
       if (v && v.status === 'OFFERED' && t.status === 'OPEN') out.push({ key: 'task-' + t.id, title: `Te comprometiste: ${t.title}`, text: 'Marcá cuando esté hecho.', to: `${e}/tareas`, closeAt: t.dueAt ?? null, cta: 'Ver tarea' })
     }
     // El paso a paso del presidente va siempre primero.
     return out.sort((a, b) => Number(b.key === 'president') - Number(a.key === 'president') || (a.closeAt ?? Infinity) - (b.closeAt ?? Infinity)).slice(0, 8)
-  }, [edition, memberId, slug, openPolls, myResponses, myRsvp.data, myBev.data, openAwards, myBallots, tasks, isPresident, awards, gift.data])
+  }, [edition, memberId, slug, openPolls, myResponses, myRsvp.data, myBev.data, openAwards, myBallots, tasks, isPresident, isAgus, awards, gift.data, now])
 
   if (loading || !edition) return <Loading />
   const confirmed = rsvps.filter((r) => r.status === 'YES' && r.planVersion === edition.planVersion).length

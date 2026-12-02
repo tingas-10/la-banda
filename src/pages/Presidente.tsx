@@ -8,7 +8,7 @@ import { REGALO_MIN_PARTICIPANTES } from '../content/config'
 import { MARGEN_PRIMERA_RONDA, VAO_ACTIVO } from '../content/premios'
 import { useSession } from '../data/DataContext'
 import { errorText, setDecision } from '../data/actions'
-import { openAwardsVoting } from '../data/awards'
+import { countAward, needsCount, openAwardsVoting, openRunoffs } from '../data/awards'
 import { clearDecision, confirmDate, confirmProposal } from '../data/decisions'
 import { drawGift } from '../data/gift'
 import { electorateOf, useCollection, useDoc, useEdition, useMembers, useNow } from '../data/hooks'
@@ -317,6 +317,15 @@ function GiftBox() {
   )
 }
 
+/** Cierre sugerido del ballotage: el día después del cierre de la primera vuelta, o hoy si eso ya pasó. */
+function suggestedRunoff(awards: Award[], now: number): string {
+  const day = 24 * 3600000
+  const close1 = awards.map((a) => a.round1?.closeAt ?? 0).sort((x, y) => y - x)[0] ?? 0
+  const next = close1 + day
+  const end = localToMs(msToLocalParts(next).date, '23:59') ?? 0
+  return msToLocalParts(end > now ? next : now).date
+}
+
 /** Cierre sugerido de la primera vuelta: 4 días antes de la comida (jueves para una comida del lunes), así el
  *  ballotage entra al día siguiente. Sin fecha de comida, o si ya es tarde para eso, una semana desde hoy. */
 function suggestedClose(edition: Edition): string {
@@ -333,6 +342,9 @@ function AwardsBox({ edition }: { edition: Edition }) {
   const { rows: awards } = useCollection<Award>(P.awards(slug))
   const [closeDate, setCloseDate] = useState(() => suggestedClose(edition))
   const [open, setOpen] = useState(false)
+  const [runoffDate, setRunoffDate] = useState('')
+  const [runoffOpen, setRunoffOpen] = useState(false)
+  const [counted, setCounted] = useState<{ done: number; runoff: number } | null>(null)
   const { busy, run } = useRun()
   const voters = members.active.filter((m) => m.participating).map((m) => m.id)
   const list = awards.filter((a) => a.enabled && (VAO_ACTIVO || a.eligibility !== 'VAO'))
@@ -340,8 +352,14 @@ function AwardsBox({ edition }: { edition: Edition }) {
   const voting = list.filter((a) => a.state === 'ROUND1_OPEN' || a.state === 'ROUND2_OPEN')
   const closeAt = voting.map((a) => (a.state === 'ROUND2_OPEN' ? a.round2 : a.round1)?.closeAt ?? 0).sort((x, y) => x - y)[0]
   const started = list.length > 0 && openable.length === 0
+  // Contar y abrir el ballotage: lo hace el presidente o Agus (pedido de Agus, 2/12/2026). El presidente no ve quién ganó.
+  const toCount = list.filter((a) => needsCount(a, now))
+  const runoffReady = list.filter((a) => a.state === 'RUNOFF_READY')
+  const runoffDay = runoffDate || suggestedRunoff(list, now)
+  const liveVoting = voting.length > 0 && closeAt > now
+  const inRunoff = voting.some((a) => a.state === 'ROUND2_OPEN')
   const shown = list.filter((a) => a.eligibility !== 'VAO').sort((a, b) => a.order - b.order)
-  const runoffDay = localToMs(closeDate, '12:00')
+  const nextDay = localToMs(closeDate, '12:00')
   const categories = (
     <div className="mb-3">
       <p className="label">{started ? 'Categorías' : `Se votan estas ${shown.length} categorías`}</p>
@@ -355,18 +373,68 @@ function AwardsBox({ edition }: { edition: Edition }) {
       </ul>
       <p className="tiny muted mt-2">
         Ballotage: si el primero le saca {MARGEN_PRIMERA_RONDA - 1} votos o menos al segundo
-        {!started && runoffDay ? `, se vota el ${fmtDayLong(runoffDay + 24 * 3600000).toLowerCase()}` : ''}. Agus cuenta los votos y lo abre.
+        {!started && nextDay ? `, se vota el ${fmtDayLong(nextDay + 24 * 3600000).toLowerCase()}` : ''}. Cuando cierra, contás los votos acá mismo y, si hace falta, abrís el ballotage. También lo puede hacer Agus.
       </p>
     </div>
   )
 
   return (
-    <Box icon={<Trophy size={20} />} title="Premios" done={started} doneLabel={voting.length && closeAt > now ? 'Votación abierta' : 'Lanzado'}>
-      {started ? (
+    <Box
+      icon={<Trophy size={20} />}
+      title="Premios"
+      done={started && !toCount.length && !runoffReady.length}
+      doneLabel={liveVoting ? (inRunoff ? 'Ballotage abierto' : 'Votación abierta') : 'Votos contados'}
+    >
+      {started && !toCount.length && !runoffReady.length ? (
         <Chosen
-          text={voting.length && closeAt > now ? `Votación abierta hasta el ${fmtDateTime(closeAt)}` : 'La votación ya se hizo'}
+          text={liveVoting ? `${inRunoff ? 'Ballotage abierto' : 'Votación abierta'} hasta el ${fmtDateTime(closeAt)}` : 'Votos contados'}
           by="Nadie ve los votos: los resultados se anuncian en la comida."
         />
+      ) : null}
+      {counted ? (
+        <p className="small mb-3">
+          Listo: {counted.done === 1 ? 'una categoría ya tiene' : `${counted.done} categorías ya tienen`} resultado
+          {counted.runoff ? ` y ${counted.runoff === 1 ? 'una va' : `${counted.runoff} van`} a ballotage` : ''}.
+        </p>
+      ) : null}
+      {toCount.length ? (
+        <div className="rounded-xl border border-[var(--gold)] p-3 mb-3">
+          <p className="font-bold">{toCount.some((a) => a.state === 'ROUND2_OPEN') ? 'Cerró el ballotage' : 'Cerró la votación'}: falta contar los votos</p>
+          <p className="small muted mt-1">La app los cuenta sola. Vos no ves quién ganó: los resultados los ve Agus y se anuncian en la comida.</p>
+          <Button
+            variant="gold"
+            className="w-full sm:w-auto mt-3"
+            loading={busy}
+            onClick={() =>
+              void run(async () => {
+                let done = 0
+                let runoff = 0
+                for (const a of toCount) {
+                  const out = await countAward(db, slug, memberId!, a, a.state === 'ROUND2_OPEN' ? 2 : 1)
+                  if (out === 'RUNOFF_REQUIRED') runoff++
+                  else if (out) done++
+                }
+                setCounted({ done, runoff })
+              }, 'Votos contados')
+            }
+          >
+            <Trophy size={16} /> Contar los votos
+          </Button>
+        </div>
+      ) : null}
+      {runoffReady.length ? (
+        <div className="rounded-xl border border-[var(--gold)] p-3 mb-3">
+          <p className="font-bold">{runoffReady.length === 1 ? 'Una categoría va' : `${runoffReady.length} categorías van`} a ballotage</p>
+          <p className="small muted mt-1 mb-3">
+            {runoffReady.map((a) => awardTitle(a, edition.year)).join(', ')}. Al abrirlo, la banda ve quiénes son los finalistas, no los votos.
+          </p>
+          <Field label="¿Hasta qué día se vota el ballotage?" id="pp-runoff" hint="Abre ahora y cierra ese día a las 23:59.">
+            <Input id="pp-runoff" type="date" value={runoffDay} onChange={(e) => setRunoffDate(e.target.value)} />
+          </Field>
+          <Button variant="gold" className="w-full sm:w-auto" onClick={() => setRunoffOpen(true)}>
+            <Trophy size={16} /> Abrir el ballotage
+          </Button>
+        </div>
       ) : null}
       {categories}
       {started ? null : (
@@ -395,6 +463,21 @@ function AwardsBox({ edition }: { edition: Edition }) {
             '¡Listo, la votación está abierta! Avisá en el grupo que entren a votar.',
           )
           if (ok) setOpen(false)
+        }}
+      />
+      <ConfirmDialog
+        open={runoffOpen}
+        onClose={() => setRunoffOpen(false)}
+        title="Abrir el ballotage"
+        text={`Se abre el ballotage de ${runoffReady.length === 1 ? 'una categoría' : `${runoffReady.length} categorías`} desde ahora hasta el ${fmtDayLong(localToMs(runoffDay, '23:59') ?? null)} a las 23:59.`}
+        confirmLabel="Abrir"
+        loading={busy}
+        onConfirm={async () => {
+          const ok = await run(
+            async () => void (await openRunoffs(db, slug, memberId!, runoffReady, Date.now(), localToMs(runoffDay, '23:59'))),
+            '¡Listo, el ballotage está abierto! Avisá en el grupo que entren a votar.',
+          )
+          if (ok) setRunoffOpen(false)
         }}
       />
     </Box>

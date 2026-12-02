@@ -19,7 +19,7 @@ export const GRUPO = {
 export const EDICION_ACTUAL = {
   slug: '2026',
   anio: 2026,
-  titulo: 'Comida anual 2026',
+  titulo: 'Comida Anual 2026',
   heroFoto: 'galeria/recuerdos/10_grupo_portada.jpeg',
   heroFotoSecundaria: 'galeria/recuerdos/04_grupo_noche.jpeg',
 } as const

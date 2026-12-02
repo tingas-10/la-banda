@@ -395,7 +395,7 @@ export function AdminEdicion() {
                 void run('next', async () => {
                   const next = String(edition.year + 1)
                   if (await db.getDoc(P.edition(next))) throw new Error('Ya existe la edición ' + next)
-                  await ensureEdition(db, next, edition.year + 1, `Comida anual ${edition.year + 1}`)
+                  await ensureEdition(db, next, edition.year + 1, `Comida Anual ${edition.year + 1}`)
                   await logAudit(db, slug, memberId!, 'edition.create', next)
                 }, `Edición ${edition.year + 1} creada. Para activarla hay que cambiar EDICION_ACTUAL en el código (pedíselo a Claude).`)
               }
