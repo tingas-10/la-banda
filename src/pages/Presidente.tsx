@@ -5,7 +5,7 @@
 import { CalendarDays, Check, Gift, MapPin, PartyPopper, ThumbsDown, ThumbsUp, Trophy, UtensilsCrossed } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { REGALO_MIN_PARTICIPANTES } from '../content/config'
-import { VAO_ACTIVO } from '../content/premios'
+import { MARGEN_PRIMERA_RONDA, VAO_ACTIVO } from '../content/premios'
 import { useSession } from '../data/DataContext'
 import { errorText, setDecision } from '../data/actions'
 import { openAwardsVoting } from '../data/awards'
@@ -19,6 +19,7 @@ import { fmtDateTime, fmtDayLong, fmtTime, localToMs, msToLocalParts } from '../
 import { summarizeDates } from '../domain/polls'
 import { Button, Card, ConfirmDialog, Field, Input, Loading, Notice, PageHeader, Pill } from '../ui/components'
 import { useToast } from '../ui/toast'
+import { awardTitle } from './Premios'
 
 const SEMANA = 7 * 24 * 3600000
 
@@ -83,7 +84,7 @@ export function Presidente() {
         <ProposalBox edition={edition} type="food" decisionKey="menu" title="Comida" icon={<UtensilsCrossed size={20} />} />
         <ProposalBox edition={edition} type="afterparty" decisionKey="salida" title="Salida (a dónde seguimos)" icon={<PartyPopper size={20} />} />
         <GiftBox />
-        <AwardsBox />
+        <AwardsBox edition={edition} />
       </div>
       <p className="tiny muted text-center mt-4">Cada vez que confirmás o lanzás algo, la banda lo ve en la web. Si algo no sale, avisale a Agus.</p>
     </div>
@@ -316,12 +317,21 @@ function GiftBox() {
   )
 }
 
-function AwardsBox() {
+/** Cierre sugerido de la primera vuelta: 4 días antes de la comida (jueves para una comida del lunes), así el
+ *  ballotage entra al día siguiente. Sin fecha de comida, o si ya es tarde para eso, una semana desde hoy. */
+function suggestedClose(edition: Edition): string {
+  const comida = edition.date?.startsAt ?? null
+  const day = 24 * 3600000
+  const close = comida ? comida - 4 * day : null
+  return msToLocalParts(close && close > Date.now() + day / 2 ? close : Date.now() + SEMANA).date
+}
+
+function AwardsBox({ edition }: { edition: Edition }) {
   const { db, slug, memberId } = useSession()
   const members = useMembers()
   const now = useNow()
   const { rows: awards } = useCollection<Award>(P.awards(slug))
-  const [closeDate, setCloseDate] = useState(msToLocalParts(Date.now() + SEMANA).date)
+  const [closeDate, setCloseDate] = useState(() => suggestedClose(edition))
   const [open, setOpen] = useState(false)
   const { busy, run } = useRun()
   const voters = members.active.filter((m) => m.participating).map((m) => m.id)
@@ -330,6 +340,25 @@ function AwardsBox() {
   const voting = list.filter((a) => a.state === 'ROUND1_OPEN' || a.state === 'ROUND2_OPEN')
   const closeAt = voting.map((a) => (a.state === 'ROUND2_OPEN' ? a.round2 : a.round1)?.closeAt ?? 0).sort((x, y) => x - y)[0]
   const started = list.length > 0 && openable.length === 0
+  const shown = list.filter((a) => a.eligibility !== 'VAO').sort((a, b) => a.order - b.order)
+  const runoffDay = localToMs(closeDate, '12:00')
+  const categories = (
+    <div className="mb-3">
+      <p className="label">{started ? 'Categorías' : `Se votan estas ${shown.length} categorías`}</p>
+      <ul className="grid gap-1.5">
+        {shown.map((a) => (
+          <li key={a.code} className="small">
+            <b>{awardTitle(a, edition.year)}</b>
+            {a.description ? <span className="muted"> · {a.description}</span> : null}
+          </li>
+        ))}
+      </ul>
+      <p className="tiny muted mt-2">
+        Ballotage: si el primero le saca {MARGEN_PRIMERA_RONDA - 1} votos o menos al segundo
+        {!started && runoffDay ? `, se vota el ${fmtDayLong(runoffDay + 24 * 3600000).toLowerCase()}` : ''}. Agus cuenta los votos y lo abre.
+      </p>
+    </div>
+  )
 
   return (
     <Box icon={<Trophy size={20} />} title="Premios" done={started} doneLabel={voting.length && closeAt > now ? 'Votación abierta' : 'Lanzado'}>
@@ -338,12 +367,14 @@ function AwardsBox() {
           text={voting.length && closeAt > now ? `Votación abierta hasta el ${fmtDateTime(closeAt)}` : 'La votación ya se hizo'}
           by="Nadie ve los votos: los resultados se anuncian en la comida."
         />
-      ) : (
+      ) : null}
+      {categories}
+      {started ? null : (
         <>
           <p className="small mb-3">
-            Se abren las <b>{openable.length}</b> categorías y la banda puede votar desde ya. Nadie ve los votos: los resultados se anuncian en la comida.
+            Al abrir, la banda puede votar desde ya. Nadie ve los votos: los resultados se anuncian en la comida.
           </p>
-          <Field label="¿Hasta qué día se puede votar?" id="pp-close" hint="Cierra ese día a las 23:59.">
+          <Field label="¿Hasta qué día se puede votar?" id="pp-close" hint="Cierra ese día a las 23:59. Si hace falta ballotage, se vota al día siguiente.">
             <Input id="pp-close" type="date" value={closeDate} onChange={(e) => setCloseDate(e.target.value)} />
           </Field>
           <Button variant="gold" className="w-full sm:w-auto" disabled={openable.length === 0} onClick={() => setOpen(true)}>

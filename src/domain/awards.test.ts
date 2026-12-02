@@ -13,7 +13,7 @@ describe('premios · casos de la especificación', () => {
   for (const c of cases.award_cases as unknown as AwardCase[]) {
     it(c.id, () => {
       if (c.round === 1) {
-        const r = resolveRound1(c.counts)
+        const r = resolveRound1(c.counts, 3)
         expect(r.outcome).toBe(c.expected.outcome)
         if (c.expected.winner) expect(r.winner).toBe(c.expected.winner)
         if (c.expected.finalists) expect([...r.finalists!].sort()).toEqual([...c.expected.finalists].sort())
@@ -32,11 +32,19 @@ describe('premios · conteo', () => {
     const counts = countBallots(['A', 'A', null, 'B', 'Z', undefined], new Set(['A', 'B', 'NOBODY']))
     expect(counts).toEqual({ A: 2, B: 1 })
   })
-  it('un líder con margen exacto de 3 gana directo', () => {
-    expect(resolveRound1({ A: 10, B: 7, C: 1 }).outcome).toBe('WINNER')
+  it('regla actual: con 4 de diferencia gana directo', () => {
+    expect(resolveRound1({ A: 11, B: 7, C: 1 }).outcome).toBe('WINNER')
+  })
+  it('regla actual: con 3 de diferencia hay ballotage con los que quedaron a 3 o menos', () => {
+    const r = resolveRound1({ A: 10, B: 7, C: 6, D: 1 })
+    expect(r.outcome).toBe('RUNOFF_REQUIRED')
+    expect(r.finalists).toEqual(['A', 'B'])
+  })
+  it('con margen 3 (especificación original), 3 de diferencia gana directo', () => {
+    expect(resolveRound1({ A: 10, B: 7, C: 1 }, 3).outcome).toBe('WINNER')
   })
   it('margen 2 abre ballotage con todos los que están dentro', () => {
-    const r = resolveRound1({ A: 8, B: 7, C: 6, D: 6, E: 5 })
+    const r = resolveRound1({ A: 8, B: 7, C: 6, D: 6, E: 5 }, 3)
     expect(r.outcome).toBe('RUNOFF_REQUIRED')
     expect(r.finalists).toEqual(['A', 'B', 'C', 'D'])
   })
