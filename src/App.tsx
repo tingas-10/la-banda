@@ -46,9 +46,11 @@ import { Login } from './pages/Login'
 import { Miembros } from './pages/Miembros'
 import { Onboarding, Perfil } from './pages/Perfil'
 import { Premios } from './pages/Premios'
+import { VotoRegalos } from './pages/VotoRegalos'
 import { Tareas } from './pages/Tareas'
 import { Loading } from './ui/components'
 import { LideresPopup } from './ui/LideresPopup'
+import { RegaloPopup, useGiftVoteLive } from './ui/RegaloPopup'
 import { TucanPopup, tucanPopupDay } from './ui/TucanPopup'
 import { Shell } from './ui/Shell'
 
@@ -61,6 +63,7 @@ function OldGolfLink() {
 export default function App() {
   const { status, isMember, member, memberId } = useSession()
   const location = useLocation()
+  const giftVoteLive = useGiftVoteLive()
   if (status === 'loading') {
     return (
       <div className="min-h-dvh flex items-center justify-center">
@@ -88,6 +91,7 @@ export default function App() {
           <Route path="/e/:slug/comida" element={<Comida />} />
           <Route path="/e/:slug/bebidas" element={<Bebidas />} />
           <Route path="/e/:slug/amigo-invisible" element={<AmigoInvisible />} />
+          <Route path="/e/:slug/mejor-regalo" element={<VotoRegalos />} />
           <Route path="/e/:slug/premios" element={<Premios />} />
           <Route path="/e/:slug/agenda" element={<Agenda />} />
           <Route path="/e/:slug/tareas" element={<Tareas />} />
@@ -134,7 +138,8 @@ export default function App() {
       )}
       {/* Una sola vez: los número 1 de FMO y Truco (no tapa el primer ingreso ni la pantalla de entrar). */}
       {/* El día del Tucán Open (y la vista previa de Agus) sale su popup y no el de los número 1. */}
-      {!needsOnboarding && location.pathname !== '/entrar' ? tucanPopupDay(memberId) ? <TucanPopup /> : <LideresPopup /> : null}
+      {/* Con la votación de mejor y peor regalo abierta (la entrega de premios), sale ese popup y ningún otro. */}
+      {!needsOnboarding && location.pathname !== '/entrar' ? giftVoteLive ? <RegaloPopup /> : tucanPopupDay(memberId) ? <TucanPopup /> : <LideresPopup /> : null}
     </Shell>
   )
 }

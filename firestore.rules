@@ -3,7 +3,8 @@ rules_version = '2';
 // Reglas de seguridad de Firestore para La Banda del cerrucho.
 // La UI no es una barrera de permisos: estas reglas son las que protegen los datos.
 // Roles: visitante (sin sesión, sólo lee lo público) · miembro · presidente (confirma fecha, lugar y comida)
-// · administrador (role 'owner'). Los resultados de premios los lee SOLO el miembro 'owner' (Agus).
+// · administrador (role 'owner'). Los resultados sellados de premios los leen sólo Agus ('owner') y el presidente;
+// la banda ve los ganadores cuando Agus cierra la votación de mejor y peor regalo (se copian al doc público del premio).
 // Publicar con: npx firebase-tools deploy --only firestore:rules --project cerrucho-comida-anual-2026
 
 service cloud.firestore {
@@ -309,7 +310,7 @@ service cloud.firestore {
         allow read, write: if isActive() && memberId == myId();
       }
 
-      // ---------- Premios: se vota dentro del período; los resultados sólo los ve Agus ----------
+      // ---------- Premios: se vota dentro del período; los resultados los ven Agus y el presidente ----------
       match /awards/{code} {
         allow read: if true;
         allow write: if isAdmin();
@@ -378,7 +379,8 @@ service cloud.firestore {
 
         match /private/{doc} {
           allow read, write: if isAgus();
-          // El presidente guarda el resultado al contar, pero no lo puede leer.
+          // El presidente guarda el resultado al contar y, desde el 4/12/2026 (pedido de Agus), también lo lee.
+          allow read: if isPresident();
           allow create, update: if isPresident() && doc == 'sealed' && closedUncounted(award());
         }
       }
@@ -394,6 +396,39 @@ service cloud.firestore {
       match /giftAssignments/{giverId} {
         allow read: if isAgus() || (isActive() && giverId == myId());
         allow write: if isAdmin() || isPresident(); // sortea sin poder leer las de los demás
+      }
+
+      // ---------- Mejor y peor regalo: en vivo en la comida (pedido de Agus, 4/12/2026) ----------
+      // Abre sola a `openAt`; la programa y la cierra sólo Agus. Cada opción es quien hizo el regalo (los del sorteo).
+      match /giftVote/{vid} {
+        allow read: if true;
+        allow write: if isAgus();
+
+        function giftVote() {
+          return get(/databases/$(database)/documents/editions/$(slug)/giftVote/$(vid)).data;
+        }
+        function giftVoteOpen() {
+          return giftVote().state == 'OPEN' && now() >= giftVote().openAt;
+        }
+        function giver(k) {
+          return k == null || k in get(/databases/$(database)/documents/editions/$(slug)/gift/campaign).data.roster;
+        }
+
+        // La boleta la lee quien votó; Agus, sólo cuando cerró (para contar).
+        match /ballots/{memberId} {
+          allow read: if (isActive() && memberId == myId()) || (isAgus() && giftVote().state == 'CLOSED');
+          allow create, update: if isActive() && memberId == myId() && giftVoteOpen()
+            && request.resource.data.keys().hasOnly(['best', 'worst', 'updatedAt'])
+            && giver(request.resource.data.get('best', null)) && giver(request.resource.data.get('worst', null));
+          allow delete: if false;
+        }
+        // Quiénes ya votaron (sin el voto): lo ve todo el mundo.
+        match /voters/{memberId} {
+          allow read: if true;
+          allow create, update: if isActive() && memberId == myId() && giftVoteOpen()
+            && request.resource.data.keys().hasOnly(['at']);
+          allow delete: if false;
+        }
       }
 
       // ---------- Organización (sólo miembros) ----------

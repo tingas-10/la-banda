@@ -32,6 +32,7 @@ import {
   UserRound,
   Users,
   UtensilsCrossed,
+  Vote,
   X,
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -74,6 +75,7 @@ export function useNav() {
     { to: `${e}/comida`, label: 'Lugar y comida', icon: <UtensilsCrossed size={18} /> },
     { to: `${e}/bebidas`, label: 'Bebidas', icon: <Beer size={18} /> },
     { to: `${e}/amigo-invisible`, label: 'Amigo invisible', icon: <Gift size={18} /> },
+    { to: `${e}/mejor-regalo`, label: 'Mejor y peor regalo', icon: <Vote size={18} /> },
     { to: `${e}/premios`, label: 'Premios', icon: <Trophy size={18} /> },
     { to: `${e}/agenda`, label: 'Agenda y salida', icon: <Clock size={18} /> },
     ...(isMember ? [{ to: `${e}/tareas`, label: 'Tareas y compras', icon: <ListChecks size={18} /> }] : []),

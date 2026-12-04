@@ -8,11 +8,12 @@ import { FOTOS } from '../content/galeria'
 import { VAO_ACTIVO } from '../content/premios'
 import { useSession } from '../data/DataContext'
 import { needsCount } from '../data/awards'
-import { useCollection, useDoc, useDocs, useEdition, useNow } from '../data/hooks'
+import { giftVotePhase } from '../data/giftVote'
+import { useCollection, useDoc, useDocs, useEdition, useMembers, useNow } from '../data/hooks'
 import { P } from '../data/paths'
-import type { Award, Ballot, BeverageProfile, GiftCampaign, Rsvp, Task } from '../data/types'
+import type { Award, Ballot, BeverageProfile, GiftCampaign, GiftVote, GiftVoteBallot, Rsvp, Task } from '../data/types'
 import { computeStats, ranking, upcomingMatches, yearOf } from '../domain/fmo'
-import { countdown, fmtDayShort } from '../domain/format'
+import { countdown, fmtDayShort, fmtTime } from '../domain/format'
 import { meritTable, upcomingRounds } from '../domain/golf'
 import { computePadelStats, padelRanking } from '../domain/padel'
 import { allFixtures, tournamentState as padelTournamentState } from '../domain/padelTorneo'
@@ -88,6 +89,10 @@ function ComidaHub() {
   const list = awards.filter((a) => a.enabled && (VAO_ACTIVO || a.eligibility !== 'VAO'))
   const mine = list.filter((a) => (a.state === 'ROUND1_OPEN' || a.state === 'ROUND2_OPEN') && memberId && a.electorate.includes(memberId))
   const { docs: myBallots } = useDocs<Ballot>(memberId ? mine.map((a) => P.ballot(slug, a.code, memberId)) : [])
+  const giftVote = useDoc<GiftVote>(P.giftVote(slug))
+  const gvPhase = giftVotePhase(giftVote.data, now)
+  const myGiftVote = useDoc<GiftVoteBallot>(memberId && gvPhase === 'open' ? P.giftVoteBallot(slug, memberId) : null)
+  const members = useMembers()
 
   if (loading || !edition) return <Loading />
   const e = `/e/${slug}`
@@ -109,13 +114,28 @@ function ComidaHub() {
   const missing = memberId
     ? open1.filter((a) => mine.includes(a) && !myBallots[P.ballot(slug, a.code, memberId)]?.r1).length + open2.filter((a) => mine.includes(a) && !myBallots[P.ballot(slug, a.code, memberId)]?.r2).length
     : 0
-  const premiosSub = open2.length
+  const premiosSub = edition.awardsRevealedAt
+    ? 'Ya se ven los ganadores'
+    : open2.length
     ? `Ballotage hasta el ${fmtDayShort(Math.min(...open2.map((a) => a.round2!.closeAt)))}`
     : open1.length
       ? `Abierta hasta el ${fmtDayShort(Math.min(...open1.map((a) => a.round1!.closeAt)))}`
       : list.length && list.every((a) => a.state === 'DRAFT')
         ? `${list.length} categorías, sin abrir`
         : 'Cerró · se anuncian en la comida'
+
+  // Mejor y peor regalo: se vota en vivo en la comida (pedido de Agus, 4/12/2026)
+  const gv = giftVote.data
+  const gvDone = !!myGiftVote.data?.best && !!myGiftVote.data?.worst
+  const bestNames = gv?.results?.best.winners.map(members.aliasOf).join(' y ')
+  const gvTile: Extra =
+    gvPhase === 'open'
+      ? { sub: memberId ? (gvDone ? 'Ya votaste' : 'Votá ahora') : 'Se está votando', live: 'En vivo' }
+      : gvPhase === 'scheduled' && gv
+        ? { sub: `Abre ${fmtDayShort(gv.openAt)} ${fmtTime(gv.openAt)} h` }
+        : gvPhase === 'closed'
+          ? { sub: bestNames ? `Mejor: el de ${bestNames}` : 'Cerró la votación' }
+          : { sub: 'Se vota en la comida' }
 
   const rsvpTodo = !!memberId && !!startsAt && (!myRsvp.data || myRsvp.data.planVersion !== edition.planVersion)
   const lugar = d.lugar?.label ?? edition.venue?.name ?? null
@@ -131,7 +151,8 @@ function ComidaHub() {
     [`${e}/bebidas`]:
       edition.beverage.state === 'OPEN' ? { sub: 'Contá qué vas a tomar', todo: memberId && !myBev.data && myRsvp.data?.status !== 'NO' ? 'Completá' : null } : { sub: 'Cerrado' },
     [`${e}/amigo-invisible`]: { sub: g && g.drawVersion > 0 ? 'Sorteado: mirá a quién le regalás' : 'Falta el sorteo' },
-    [`${e}/premios`]: { title: 'Votación de premios', sub: premiosSub, todo: missing ? 'Votá' : null },
+    [`${e}/mejor-regalo`]: gvTile,
+    [`${e}/premios`]: { title: edition.awardsRevealedAt ? 'Premios' : 'Votación de premios', sub: premiosSub, todo: missing ? 'Votá' : null },
     [`${e}/agenda`]: { sub: d.salida?.label ? `Salida: ${d.salida.label}` : 'Horarios y salida' },
     [`${e}/tareas`]: { sub: openTasks ? `${openTasks} ${openTasks === 1 ? 'abierta' : 'abiertas'}` : 'Nada pendiente' },
   }
@@ -141,7 +162,7 @@ function ComidaHub() {
       title={edition.title || EDICION_ACTUAL.titulo}
       sub={startsAt ? `${fmtDayShort(startsAt)}${cd ? ` · faltan ${cd.days} días` : ''}${lugar ? ` · ${lugar}` : ''}` : 'Votando fecha y lugar'}
       bg={`linear-gradient(0deg, rgba(8,10,17,.88), rgba(8,10,17,.15)), url(${BASE + (edition.heroPhoto ?? FOTOS[0].src)}) center 45% / cover`}
-      tiles={tilesFrom(nav.comida, TONES.gold, extra)}
+      tiles={tilesFrom(nav.comida, TONES.gold, extra).sort((a, b) => Number(!!b.live) - Number(!!a.live))}
     />
   )
 }

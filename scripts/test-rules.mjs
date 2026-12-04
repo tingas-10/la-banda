@@ -39,6 +39,12 @@ const rolesMocks = [mockExists('/config/roles', true), mockGet('/config/roles', 
 const award = { candidates: ['m-ana', 'm-facu'], finalists: [], electorate: ['m-ana', 'm-facu', 'owner'], state: 'ROUND1_OPEN', round1: { openAt: NOW_MS - 3600000, closeAt: NOW_MS + 3600000 } }
 const awardClosed = { ...award, round1: { openAt: NOW_MS - 7200000, closeAt: NOW_MS - 3600000 } }
 const awardLater = { ...award, round1: { openAt: NOW_MS + 3600000, closeAt: NOW_MS + 7200000 } }
+// Mejor y peor regalo
+const GV = '/editions/2026/giftVote/main'
+const gvMocks = (v) => [mockGet(GV, v), mockGet('/editions/2026/gift/campaign', { roster: ['m-ana', 'm-facu', 'owner'] })]
+const gvOpen = { state: 'OPEN', openAt: NOW_MS - 60000 }
+const gvLater = { state: 'OPEN', openAt: NOW_MS + 3600000 }
+const gvClosed = { state: 'CLOSED', openAt: NOW_MS - 7200000 }
 
 function tc(name, who, method, p, expectation, opts = {}) {
   const request = { path: D + p, method, time: NOW }
@@ -177,7 +183,7 @@ const cases = [
   // Presidente: confirma fecha, lugar y comida; nada más
   tc('presidente confirma la fecha', 'facu', 'update', '/editions/2026', 'ALLOW', { existing: { title: 'x', date: { startsAt: null }, decisions: {} }, data: { title: 'x', date: { startsAt: 1 }, decisions: { fecha: { status: 'CONFIRMED' } } } }),
   tc('presidente NO cambia el título de la edición', 'facu', 'update', '/editions/2026', 'DENY', { existing: { title: 'x' }, data: { title: 'y' } }),
-  tc('presidente NO ve resultados de premios', 'facu', 'get', '/editions/2026/awards/the_rat/private/sealed', 'DENY', { existing: { counts: {} } }),
+  tc('presidente ve resultados de premios (desde el 4/12)', 'facu', 'get', '/editions/2026/awards/the_rat/private/sealed', 'ALLOW', { existing: { counts: {} } }),
   tc('presidente NO ve asignaciones ajenas', 'facu', 'get', '/editions/2026/giftAssignments/m-ana', 'DENY', { existing: { receiverId: 'm-facu' } }),
   tc('presidente NO crea cuentas', 'facu', 'create', '/uids/uNueva', 'DENY', { data: { memberId: 'm-facu' } }),
 
@@ -186,7 +192,7 @@ const cases = [
   tc('Facu administrador sortea (escribe asignaciones)', 'facuAdmin', 'create', '/editions/2026/giftAssignments/m-ana', 'ALLOW', { data: { receiverId: 'm-pipe', version: 1 } }),
   tc('Facu administrador NO ve asignaciones ajenas', 'facuAdmin', 'get', '/editions/2026/giftAssignments/m-ana', 'DENY', { existing: { receiverId: 'm-facu' } }),
   tc('Facu administrador ve la suya', 'facuAdmin', 'get', '/editions/2026/giftAssignments/m-facu', 'ALLOW', { existing: { receiverId: 'm-ana' } }),
-  tc('Facu administrador NO ve resultados de premios', 'facuAdmin', 'get', '/editions/2026/awards/cerrucho/private/sealed', 'DENY', { existing: { winner: 'm-ana' } }),
+  tc('Facu administrador y presidente ve resultados de premios', 'facuAdmin', 'get', '/editions/2026/awards/cerrucho/private/sealed', 'ALLOW', { existing: { winner: 'm-ana' } }),
   tc('Facu administrador abre la votación de premios', 'facuAdmin', 'update', '/editions/2026/awards/cerrucho', 'ALLOW', { existing: { state: 'DRAFT' }, data: { state: 'ROUND1_OPEN' } }),
   tc('Agus hace administrador a Facu', 'agus', 'update', '/members/m-facu', 'ALLOW', { existing: { alias: 'Facu', role: 'member', status: 'active' }, data: { alias: 'Facu', role: 'owner', status: 'active' } }),
   tc('Facu administrador NO nombra otro administrador', 'facuAdmin', 'update', '/members/m-ana', 'DENY', { existing: { alias: 'Ana', role: 'member', status: 'active' }, data: { alias: 'Ana', role: 'owner', status: 'active' } }),
@@ -224,6 +230,32 @@ const cases = [
   tc('miembro NO cambia las reglas de premios', 'ana', 'update', '/editions/2026', 'DENY', { existing: { title: 'x' }, data: { title: 'x', awardRules: { margin: 3 } } }),
   tc('miembro NO guarda resultados', 'ana', 'create', '/editions/2026/awards/the_rat/private/sealed', 'DENY', { data: { counts: {} }, mocks: [mockGet('/editions/2026/awards/the_rat', awardClosed)] }),
   tc('miembro NO abre la votación de premios', 'ana', 'update', '/editions/2026/awards/cerrucho', 'DENY', { existing: { state: 'DRAFT', version: 1 }, data: { state: 'ROUND1_OPEN', version: 2 } }),
+  // Mejor y peor regalo, en vivo en la comida (4/12/2026)
+  tc('visitante ve la votación de regalos', null, 'get', GV, 'ALLOW', { existing: gvOpen }),
+  tc('miembro NO programa la votación de regalos', 'ana', 'create', GV, 'DENY', { data: gvOpen }),
+  tc('presidente NO cierra la votación de regalos', 'facu', 'update', GV, 'DENY', { existing: gvOpen, data: gvClosed }),
+  tc('Agus cierra la votación de regalos', 'agus', 'update', GV, 'ALLOW', { existing: gvOpen, data: gvClosed }),
+  tc('miembro vota el mejor y el peor regalo', 'ana', 'create', GV + '/ballots/m-ana', 'ALLOW', { data: { best: 'm-facu', worst: 'owner', updatedAt: 1 }, mocks: gvMocks(gvOpen) }),
+  tc('miembro vota su propio regalo', 'ana', 'update', GV + '/ballots/m-ana', 'ALLOW', { existing: { best: 'm-facu', worst: null, updatedAt: 1 }, data: { best: 'm-ana', worst: null, updatedAt: 2 }, mocks: gvMocks(gvOpen) }),
+  tc('miembro NO vota el regalo antes de que abra', 'ana', 'create', GV + '/ballots/m-ana', 'DENY', { data: { best: 'm-facu', worst: null, updatedAt: 1 }, mocks: gvMocks(gvLater) }),
+  tc('miembro NO vota el regalo con la votación cerrada', 'ana', 'update', GV + '/ballots/m-ana', 'DENY', { existing: { best: 'm-facu', worst: null, updatedAt: 1 }, data: { best: 'owner', worst: null, updatedAt: 2 }, mocks: gvMocks(gvClosed) }),
+  tc('miembro NO vota a alguien que no regaló', 'ana', 'create', GV + '/ballots/m-ana', 'DENY', { data: { best: 'm-pipe', worst: null, updatedAt: 1 }, mocks: gvMocks(gvOpen) }),
+  tc('miembro NO vota el regalo por otro', 'ana', 'create', GV + '/ballots/m-facu', 'DENY', { data: { best: 'm-ana', worst: null, updatedAt: 1 }, mocks: gvMocks(gvOpen) }),
+  tc('miembro NO mete otros datos en la boleta de regalos', 'ana', 'create', GV + '/ballots/m-ana', 'DENY', { data: { best: 'm-facu', worst: null, updatedAt: 1, extra: 1 }, mocks: gvMocks(gvOpen) }),
+  tc('visitante NO vota el regalo', null, 'create', GV + '/ballots/m-ana', 'DENY', { data: { best: 'm-facu', worst: null, updatedAt: 1 }, mocks: gvMocks(gvOpen) }),
+  tc('miembro ve su boleta de regalos', 'ana', 'get', GV + '/ballots/m-ana', 'ALLOW', { existing: { best: 'm-facu' }, mocks: gvMocks(gvOpen) }),
+  tc('miembro NO ve la boleta de regalos de otro', 'ana', 'get', GV + '/ballots/m-facu', 'DENY', { existing: { best: 'm-ana' }, mocks: gvMocks(gvClosed) }),
+  tc('Agus NO ve las boletas de regalos con la votación abierta', 'agus', 'get', GV + '/ballots/m-ana', 'DENY', { existing: { best: 'm-facu' }, mocks: gvMocks(gvOpen) }),
+  tc('Agus ve las boletas de regalos cuando cerró', 'agus', 'get', GV + '/ballots/m-ana', 'ALLOW', { existing: { best: 'm-facu' }, mocks: gvMocks(gvClosed) }),
+  tc('presidente NO ve las boletas de regalos', 'facu', 'get', GV + '/ballots/m-ana', 'DENY', { existing: { best: 'm-facu' }, mocks: gvMocks(gvClosed) }),
+  tc('visitante ve quiénes ya votaron', null, 'get', GV + '/voters/m-ana', 'ALLOW', { existing: { at: 1 } }),
+  tc('miembro marca que ya votó', 'ana', 'create', GV + '/voters/m-ana', 'ALLOW', { data: { at: 1 }, mocks: gvMocks(gvOpen) }),
+  tc('miembro NO marca que votó otro', 'ana', 'create', GV + '/voters/m-facu', 'DENY', { data: { at: 1 }, mocks: gvMocks(gvOpen) }),
+  tc('miembro NO marca que votó con la votación cerrada', 'ana', 'create', GV + '/voters/m-ana', 'DENY', { data: { at: 1 }, mocks: gvMocks(gvClosed) }),
+  tc('Agus publica el ganador de un premio', 'agus', 'update', '/editions/2026/awards/the_rat', 'ALLOW', { existing: { ...awardClosed, state: 'SEALED', result: null }, data: { ...awardClosed, state: 'SEALED', result: { outcome: 'WINNER', winners: ['m-ana'], round: 1 } } }),
+  tc('presidente NO publica el ganador de un premio', 'facu', 'update', '/editions/2026/awards/the_rat', 'DENY', { existing: { ...awardClosed, state: 'SEALED', result: null }, data: { ...awardClosed, state: 'SEALED', result: { outcome: 'WINNER', winners: ['m-ana'], round: 1 } } }),
+  tc('presidente NO revela los premios', 'facu', 'update', '/editions/2026', 'DENY', { existing: { title: 'x' }, data: { title: 'x', awardsRevealedAt: 1 } }),
+  tc('Agus revela los premios', 'agus', 'update', '/editions/2026', 'ALLOW', { existing: { title: 'x' }, data: { title: 'x', awardsRevealedAt: 1 } }),
   tc('Agus ve todas las asignaciones', 'agus', 'get', '/editions/2026/giftAssignments/m-ana', 'ALLOW', { existing: { receiverId: 'm-facu' } }),
   tc('Agus crea accesos', 'agus', 'create', '/uids/uNueva', 'ALLOW', { data: { memberId: 'm-ana' } }),
   tc('Agus cambia el presidente', 'agus', 'update', '/config/roles', 'ALLOW', { existing: { presidentId: 'm-facu' }, data: { presidentId: 'm-ana' } }),

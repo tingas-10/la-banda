@@ -154,7 +154,7 @@ export function AdminPremios() {
       <Notice>
         Los resultados <b>no se publican nunca</b>: los ves sólo vos (con tu usuario) y los anunciás en la comida. La banda ve únicamente si la votación está abierta y su propio voto.
       </Notice>
-      {!isAgus ? <Notice tone="warn">Los resultados los ve sólo Agus. El presidente cuenta los votos y abre el ballotage desde su panel, sin ver quién ganó.</Notice> : null}
+      {!isAgus ? <Notice tone="warn">Hasta la comida, los resultados los ven sólo Agus y el presidente. La banda los ve cuando Agus cierra la votación de mejor y peor regalo. El presidente cuenta los votos y abre el ballotage desde su panel.</Notice> : null}
 
       <Card>
         <p className="h3 mb-1">Período de votación</p>

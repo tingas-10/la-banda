@@ -1,7 +1,8 @@
 // Panel del presidente: todo lo que decide o lanza, en una sola página y sin ir a ningún otro lado.
 // Fecha, lugar, comida y salida se confirman acá mismo mirando lo votado; el amigo invisible y los premios
 // se lanzan con un botón. Sin orden: cada cosa cuando quiera. Pensado para alguien que no se da maña con la
-// tecnología. No muestra quién le regala a quién ni cómo va la votación (eso es sólo de Agus).
+// tecnología. No muestra quién le regala a quién ni cómo va la votación. Los resultados de los premios, ya contados,
+// los ven sólo el presidente y Agus hasta que Agus cierra la votación de regalos en la comida (pedido de Agus, 4/12/2026).
 import { CalendarDays, Check, Gift, MapPin, PartyPopper, ThumbsDown, ThumbsUp, Trophy, UtensilsCrossed } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { REGALO_MIN_PARTICIPANTES } from '../content/config'
@@ -11,15 +12,16 @@ import { errorText, setDecision } from '../data/actions'
 import { countAward, needsCount, openAwardsVoting, openRunoffs } from '../data/awards'
 import { clearDecision, confirmDate, confirmProposal } from '../data/decisions'
 import { drawGift } from '../data/gift'
-import { electorateOf, useCollection, useDoc, useEdition, useMembers, useNow } from '../data/hooks'
+import { electorateOf, useCollection, useDoc, useDocs, useEdition, useMembers, useNow } from '../data/hooks'
 import { P } from '../data/paths'
-import type { Award, Edition, GiftCampaign, Poll, PollOption, PollResponse, Proposal, ProposalType } from '../data/types'
+import type { Award, Edition, GiftCampaign, Poll, PollOption, PollResponse, Proposal, ProposalType, PublicAwardResult, SealedResult } from '../data/types'
+import { publicResult } from '../domain/awards'
 import { formatArs, parseArs } from '../domain/expenses'
 import { fmtDateTime, fmtDayLong, fmtTime, localToMs, msToLocalParts } from '../domain/format'
 import { summarizeDates } from '../domain/polls'
 import { Button, Card, ConfirmDialog, Field, Input, Loading, Notice, PageHeader, Pill } from '../ui/components'
 import { useToast } from '../ui/toast'
-import { awardTitle } from './Premios'
+import { AwardWinners, awardTitle } from './Premios'
 import { AwardsEditor } from './PremiosConfig'
 
 const SEMANA = 7 * 24 * 3600000
@@ -337,7 +339,7 @@ function suggestedClose(edition: Edition): string {
 }
 
 function AwardsBox({ edition }: { edition: Edition }) {
-  const { db, slug, memberId } = useSession()
+  const { db, slug, memberId, isPresident, isAgus } = useSession()
   const members = useMembers()
   const now = useNow()
   const { rows: awards } = useCollection<Award>(P.awards(slug))
@@ -360,6 +362,17 @@ function AwardsBox({ edition }: { edition: Edition }) {
   const liveVoting = voting.length > 0 && closeAt > now
   const inRunoff = voting.some((a) => a.state === 'ROUND2_OPEN')
   const shown = list.filter((a) => a.eligibility !== 'VAO').sort((a, b) => a.order - b.order)
+  // Resultados: hasta la comida los ven sólo el presidente y Agus (pedido de Agus, 4/12/2026)
+  const withResult = shown.filter((a) => a.state === 'SEALED' || a.state === 'RUNOFF_READY' || a.state === 'ROUND2_OPEN')
+  const seeResults = (isPresident || isAgus) && withResult.length > 0
+  const { docs: sealedDocs } = useDocs<SealedResult>(seeResults && !edition.awardsRevealedAt ? withResult.map((a) => P.sealed(slug, a.code)) : [])
+  const results: Record<string, PublicAwardResult | null> = {}
+  const votes: Record<string, Record<string, number>> = {}
+  for (const a of withResult) {
+    const s = sealedDocs[P.sealed(slug, a.code)]
+    results[a.code] = s ? publicResult(s) : null
+    if (s) votes[a.code] = s.counts
+  }
   // Categorías y reglas: las arman el presidente y Agus (pedido de Agus, 2/12/2026)
   const categories = (
     <>
@@ -378,7 +391,7 @@ function AwardsBox({ edition }: { edition: Edition }) {
       {started && !toCount.length && !runoffReady.length ? (
         <Chosen
           text={liveVoting ? `${inRunoff ? 'Ballotage abierto' : 'Votación abierta'} hasta el ${fmtDateTime(closeAt)}` : 'Votos contados'}
-          by="Nadie ve los votos: los resultados se anuncian en la comida."
+          by="La banda ve los ganadores en la comida, cuando Agus cierra la votación de mejor y peor regalo."
         />
       ) : null}
       {counted ? (
@@ -390,7 +403,7 @@ function AwardsBox({ edition }: { edition: Edition }) {
       {toCount.length ? (
         <div className="rounded-xl border border-[var(--gold)] p-3 mb-3">
           <p className="font-bold">{toCount.some((a) => a.state === 'ROUND2_OPEN') ? 'Cerró el ballotage' : 'Cerró la votación'}: falta contar los votos</p>
-          <p className="small muted mt-1">La app los cuenta sola. Vos no ves quién ganó: los resultados los ve Agus y se anuncian en la comida.</p>
+          <p className="small muted mt-1">La app los cuenta sola. Hasta la comida, los resultados los ven sólo el presidente y Agus.</p>
           <Button
             variant="gold"
             className="w-full sm:w-auto mt-3"
@@ -426,11 +439,23 @@ function AwardsBox({ edition }: { edition: Edition }) {
           </Button>
         </div>
       ) : null}
+      {seeResults ? (
+        <details className="rounded-xl bg-soft/50 border border-line p-3 mb-3">
+          <summary className="font-bold cursor-pointer min-h-[40px] flex items-center justify-between gap-2">
+            Ver los resultados
+            <span className="tiny muted font-normal">{edition.awardsRevealedAt ? 'Ya los ve la banda' : isAgus ? 'Los ven sólo vos y el presidente' : 'Los ven sólo vos y Agus'}</span>
+          </summary>
+          <div className="mt-3">
+            {edition.awardsRevealedAt ? <AwardWinners awards={withResult} year={edition.year} /> : <AwardWinners awards={withResult} year={edition.year} results={results} votes={votes} />}
+            {edition.awardsRevealedAt ? null : <p className="tiny muted">La banda los ve en la comida, cuando Agus cierra la votación de mejor y peor regalo.</p>}
+          </div>
+        </details>
+      ) : null}
       {categories}
       {started ? null : (
         <>
           <p className="small mb-3">
-            Al abrir, la banda puede votar desde ya. Nadie ve los votos: los resultados se anuncian en la comida.
+            Al abrir, la banda puede votar desde ya. Nadie de la banda ve los votos: los ganadores se ven en la comida.
           </p>
           <Field label="¿Hasta qué día se puede votar?" id="pp-close" hint="Cierra ese día a las 23:59. Si hace falta ballotage, se vota al día siguiente.">
             <Input id="pp-close" type="date" value={closeDate} onChange={(e) => setCloseDate(e.target.value)} />

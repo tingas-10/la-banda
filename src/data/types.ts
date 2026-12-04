@@ -150,6 +150,7 @@ export interface Edition {
   companionsEnabled: boolean
   vaoRosterConfirmed: boolean
   awardRules?: Partial<AwardRules> // reglas de los premios; lo que falta toma REGLAS_PREMIOS_INICIALES
+  awardsRevealedAt?: number | null // los ganadores de los premios se ven en la web desde acá (lo dispara Agus al cerrar la votación de regalos)
   dietarySummary?: Record<string, number> | null
   news: Array<{ at: number; text: string }>
   createdAt: number
@@ -269,6 +270,14 @@ export interface AwardResult {
   corrected?: { reason: string; at: number } | null
 }
 
+/** Lo que ve la banda de cada premio cuando Agus cierra la votación de regalos (sin cantidad de votos).
+ *  UNDECIDED: quedó para ballotage y no se votó; `winners` son los finalistas. */
+export interface PublicAwardResult {
+  outcome: 'WINNER' | 'TIE' | 'DESERTED' | 'NO_VOTES' | 'UNDECIDED'
+  winners: string[]
+  round: 1 | 2
+}
+
 export interface Award {
   code: string
   label: string
@@ -283,7 +292,7 @@ export interface Award {
   round1: { openAt: number; closeAt: number } | null
   round2: { openAt: number; closeAt: number } | null
   finalists: string[] | null // sólo cuando se abre el ballotage
-  result: AwardResult | null // sólo después de revelar
+  result: PublicAwardResult | null // sólo después de revelar; sin cantidad de votos
   revealedAt?: number | null
   version: number
   completedCount?: number // cuántos completaron esta categoría (sin decir qué votaron)
@@ -363,6 +372,37 @@ export interface GiftAssignment {
 export interface GiftReceived {
   receivedAt: number | null
   giverRevealedId?: string | null
+}
+
+/** Mejor y peor regalo del amigo invisible: se vota en vivo en la comida (pedido de Agus, 4/12/2026).
+ *  Abre sola a `openAt`; la cierra sólo Agus, y al cerrarla se ven los resultados y los ganadores de los premios. */
+export interface GiftVote {
+  state: 'OPEN' | 'CLOSED'
+  openAt: number
+  closedAt?: number | null
+  closedBy?: string | null
+  results?: GiftVoteResults | null
+  createdBy: string
+  createdAt: number
+  updatedAt: number
+}
+
+export interface GiftVoteTally {
+  counts: Record<string, number> // por quién hizo el regalo
+  winners: string[] // los que más votos sacaron (si empatan, todos)
+}
+
+export interface GiftVoteResults {
+  best: GiftVoteTally
+  worst: GiftVoteTally
+  voters: number
+}
+
+/** Boleta: cada opción es quien hizo el regalo. La lee sólo quien votó (y Agus, cuando cerró). */
+export interface GiftVoteBallot {
+  best: string | null
+  worst: string | null
+  updatedAt: number
 }
 
 export type TaskStatus = 'DRAFT' | 'OPEN' | 'DONE' | 'ARCHIVED'

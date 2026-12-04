@@ -98,3 +98,26 @@ export function stableShuffle<T>(items: T[], seed: string): T[] {
   }
   return arr
 }
+
+export interface PublicResult {
+  outcome: 'WINNER' | 'TIE' | 'DESERTED' | 'NO_VOTES' | 'UNDECIDED'
+  winners: string[]
+  round: 1 | 2
+}
+
+/** Lo que ve la banda de un premio contado, sin la cantidad de votos. Si quedó para ballotage y no se votó,
+ *  queda UNDECIDED con los finalistas. */
+export function publicResult(s: { round: 1 | 2; outcome: string; winner?: string | null; tied?: string[]; finalists?: string[] }): PublicResult {
+  switch (s.outcome) {
+    case 'WINNER':
+      return { outcome: 'WINNER', winners: s.winner ? [s.winner] : [], round: s.round }
+    case 'TIE':
+      return { outcome: 'TIE', winners: [...(s.tied ?? [])], round: s.round }
+    case 'DESERTED':
+      return { outcome: 'DESERTED', winners: [], round: s.round }
+    case 'RUNOFF_REQUIRED':
+      return { outcome: 'UNDECIDED', winners: [...(s.finalists ?? [])], round: s.round }
+    default:
+      return { outcome: 'NO_VOTES', winners: [], round: s.round }
+  }
+}

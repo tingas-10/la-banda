@@ -7,9 +7,10 @@ import { VAO_ACTIVO } from '../content/premios'
 import { FOTOS } from '../content/galeria'
 import { useSession } from '../data/DataContext'
 import { needsCount } from '../data/awards'
+import { giftVotePhase } from '../data/giftVote'
 import { electorateOf, useCollection, useDoc, useDocs, useEdition, useMembers, useNow } from '../data/hooks'
 import { P } from '../data/paths'
-import type { Award, Ballot, BeverageProfile, GiftCampaign, Member, Poll, PollResponse, Rsvp, Task } from '../data/types'
+import type { Award, Ballot, BeverageProfile, GiftCampaign, GiftVote, GiftVoteBallot, Member, Poll, PollResponse, Rsvp, Task } from '../data/types'
 import { countdown, fmtDayLong, fmtTime, timeLeft } from '../domain/format'
 import { isPollOpen, participation } from '../domain/polls'
 import { Button, Card, Loading, LoginPrompt, Pill, Section } from '../ui/components'
@@ -43,6 +44,9 @@ export function Inicio() {
   const openAwards = awards.filter((a) => (VAO_ACTIVO || a.eligibility !== 'VAO') && (a.state === 'ROUND1_OPEN' || a.state === 'ROUND2_OPEN') && memberId && a.electorate.includes(memberId))
   const { docs: myBallots } = useDocs<Ballot>(memberId ? openAwards.map((a) => P.ballot(slug, a.code, memberId)) : [])
   const gift = useDoc<GiftCampaign>(isPresident ? P.gift(slug) : null)
+  const giftVote = useDoc<GiftVote>(memberId ? P.giftVote(slug) : null)
+  const gvOpen = giftVotePhase(giftVote.data, now) === 'open'
+  const myGiftVote = useDoc<GiftVoteBallot>(memberId && gvOpen ? P.giftVoteBallot(slug, memberId) : null)
 
   const pending = useMemo<Pending[]>(() => {
     if (!edition || !memberId) return []
@@ -67,6 +71,11 @@ export function Inicio() {
     if (missingR1.length) out.push({ key: 'awards1', title: `Premios: te faltan ${missingR1.length} categorías`, text: 'Un voto por categoría. Nadie ve tu voto.', to: `${e}/premios`, closeAt: Math.min(...missingR1.map((a) => a.round1?.closeAt ?? Infinity)) || null, cta: 'Votar' })
     // (las categorías programadas para más adelante no cuentan como pendientes hasta que abren)
     if (missingR2.length) out.push({ key: 'awards2', title: `Ballotage: ${missingR2.length} categorías`, text: 'Segunda vuelta entre los finalistas.', to: `${e}/premios`, closeAt: Math.min(...missingR2.map((a) => a.round2?.closeAt ?? Infinity)) || null, cta: 'Votar' })
+    // Mejor y peor regalo, en vivo en la comida: votar, y a Agus, cerrarla con el último regalo (4/12/2026)
+    if (gvOpen && !(myGiftVote.data?.best && myGiftVote.data?.worst))
+      out.push({ key: 'giftvote', title: 'Votá el mejor y el peor regalo', text: 'En vivo, mientras se abren los regalos.', to: `${e}/mejor-regalo`, closeAt: null, cta: 'Votar' })
+    if (gvOpen && isAgus)
+      out.push({ key: 'giftvote-close', title: 'Votación de regalos abierta', text: 'Con el último regalo, cerrala: ahí todos ven los resultados y los ganadores de los premios.', to: `${e}/mejor-regalo`, closeAt: null, cta: 'Ir a cerrar' })
     // Al presidente le aparece su panel (va siempre primero) mientras falte algo por confirmar o lanzar.
     if (isPresident) {
       const d = edition.decisions
@@ -88,7 +97,7 @@ export function Inicio() {
     }
     // El paso a paso del presidente va siempre primero.
     return out.sort((a, b) => Number(b.key === 'president') - Number(a.key === 'president') || (a.closeAt ?? Infinity) - (b.closeAt ?? Infinity)).slice(0, 8)
-  }, [edition, memberId, slug, openPolls, myResponses, myRsvp.data, myBev.data, openAwards, myBallots, tasks, isPresident, isAgus, awards, gift.data, now])
+  }, [edition, memberId, slug, openPolls, myResponses, myRsvp.data, myBev.data, openAwards, myBallots, tasks, isPresident, isAgus, awards, gift.data, now, gvOpen, myGiftVote.data])
 
   if (loading || !edition) return <Loading />
   const confirmed = rsvps.filter((r) => r.status === 'YES' && r.planVersion === edition.planVersion).length

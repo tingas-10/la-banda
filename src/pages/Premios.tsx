@@ -1,6 +1,9 @@
-// Premios: se vota dentro del período que define Agus. Los resultados nunca se publican:
-// los ve sólo Agus y los anuncia en la comida. Acá cada uno ve el estado y su propio voto.
+// Premios: se vota dentro del período que abre el presidente. Hasta la comida, los resultados los ven sólo Agus y
+// el presidente. Cuando Agus cierra la votación de mejor y peor regalo (`VotoRegalos.tsx`), acá se ven los ganadores
+// de cada premio, sin la cantidad de votos (pedido de Agus, 4/12/2026). Antes, cada uno ve el estado y su propio voto.
+import { Trophy } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { TEXTOS } from '../content/config'
 import { NOBODY, NOBODY_LABEL, VAO_ACTIVO, reglasTexto } from '../content/premios'
 import { useSession } from '../data/DataContext'
@@ -9,7 +12,7 @@ import { awardRulesOf } from '../data/awards'
 import { DataError } from '../data/adapter'
 import { useCollection, useDocs, useEdition, useMembers, useNow } from '../data/hooks'
 import { P } from '../data/paths'
-import type { Award, Ballot } from '../data/types'
+import type { Award, Ballot, PublicAwardResult } from '../data/types'
 import { stableShuffle } from '../domain/awards'
 import { fmtDateTime, timeLeft } from '../domain/format'
 import { Card, Empty, Loading, LoginPrompt, MemberAvatar, Notice, PageHeader, Pill, Progress } from '../ui/components'
@@ -17,6 +20,81 @@ import { useToast } from '../ui/toast'
 
 export function awardTitle(a: Award, year: number): string {
   return a.anioSiguiente ? `${a.label} ${year + 1}` : a.label
+}
+
+/** Cómo se lee un resultado: quiénes salen con foto y el texto de al lado. */
+function resultView(r: PublicAwardResult | null, runoff: boolean, aliasOf: (id: string) => string): { ids: string[]; text: string } {
+  const names = (ids: string[]) => (ids.length <= 1 ? ids.map(aliasOf).join('') : `${ids.slice(0, -1).map(aliasOf).join(', ')} y ${aliasOf(ids[ids.length - 1])}`)
+  if (!r) return { ids: [], text: 'Sin resultado' }
+  const people = r.winners.filter((k) => k !== NOBODY)
+  switch (r.outcome) {
+    case 'WINNER':
+      return { ids: people, text: names(r.winners) }
+    case 'TIE':
+      return { ids: people, text: `Empate: ${names(r.winners)}` }
+    case 'DESERTED':
+      return { ids: [], text: NOBODY_LABEL }
+    case 'UNDECIDED':
+      return { ids: people, text: `${runoff ? 'Ballotage' : 'Sin definir'} entre ${names(r.winners)}` }
+    default:
+      return { ids: [], text: 'Sin votos' }
+  }
+}
+
+/** Ganadores de cada premio. `results`: si se pasa, manda sobre el resultado público (el presidente y Agus lo ven
+ *  antes de la comida); `votes` agrega cuántos votos sacó el ganador. */
+export function AwardWinners({
+  awards,
+  year,
+  results,
+  votes,
+}: {
+  awards: Award[]
+  year: number
+  results?: Record<string, PublicAwardResult | null>
+  votes?: Record<string, Record<string, number>>
+}) {
+  const members = useMembers()
+  const list = awards.filter((a) => a.enabled && a.state !== 'VOID' && a.state !== 'DRAFT' && (VAO_ACTIVO || a.eligibility !== 'VAO')).sort((a, b) => a.order - b.order)
+  return (
+    <ul className="grid sm:grid-cols-2 gap-2.5 mb-4">
+      {list.map((a) => {
+        const r = results ? (results[a.code] ?? null) : a.result
+        const runoff = a.state === 'RUNOFF_READY' || a.state === 'ROUND2_OPEN'
+        const { ids, text } = resultView(r, runoff, members.aliasOf)
+        // Votos (sólo para el presidente y Agus): del ganador, o de cada uno si son varios
+        const c = votes?.[a.code]
+        const keys = r ? (r.outcome === 'DESERTED' ? [NOBODY] : r.winners) : []
+        const v = (n: number) => (n === 1 ? '1 voto' : `${n} votos`)
+        const voteLine =
+          c && keys.length === 1
+            ? v(c[keys[0]] ?? 0)
+            : c && keys.length > 1
+              ? [...keys].sort((x, y) => (c[y] ?? 0) - (c[x] ?? 0)).map((k) => `${members.aliasOf(k)} ${c[k] ?? 0}`).join(' · ')
+              : null
+        return (
+          <li key={a.code} className="card p-3.5 flex items-center gap-3">
+            {ids.length ? (
+              <span className="flex -space-x-2 shrink-0">
+                {ids.map((id) => (
+                  <MemberAvatar key={id} id={id} size={44} />
+                ))}
+              </span>
+            ) : (
+              <span className="w-11 h-11 shrink-0 rounded-full bg-soft grid place-items-center muted" aria-hidden>
+                <Trophy size={20} />
+              </span>
+            )}
+            <span className="min-w-0">
+              <span className="block eyebrow !text-[11px] leading-tight">{awardTitle(a, year)}</span>
+              <span className="block font-extrabold leading-snug">{text}</span>
+              {voteLine ? <span className="block tiny muted">{runoff ? `Primera vuelta: ${voteLine}` : voteLine}</span> : null}
+            </span>
+          </li>
+        )
+      })}
+    </ul>
+  )
 }
 
 type Phase = 'draft' | 'scheduled' | 'open' | 'closed'
@@ -48,6 +126,19 @@ export function Premios() {
   const [busy, setBusy] = useState<string | null>(null)
 
   if (loading || !edition) return <Loading />
+
+  // Agus cerró la votación de regalos: se ven los ganadores de todos los premios.
+  if (edition.awardsRevealedAt) {
+    return (
+      <div>
+        <PageHeader eyebrow={edition.title} title="Premios" intro="Los ganadores de este año." />
+        <AwardWinners awards={awards} year={edition.year} />
+        <Link to={`/e/${slug}/mejor-regalo`} className="text-link">
+          Ver el mejor y el peor regalo
+        </Link>
+      </div>
+    )
+  }
 
   const rules = awardRulesOf(edition)
   // Con las reglas actuales: si sacaron "Nadie lo merece" o votarse a uno mismo, ese voto ya no vale
@@ -92,7 +183,7 @@ export function Premios() {
 
   return (
     <div>
-      <PageHeader eyebrow={edition.title} title="Premios" intro="Votá quién se ganó cada premio. Los resultados no se publican: Agus los anuncia en la comida." />
+      <PageHeader eyebrow={edition.title} title="Premios" intro="Votá quién se ganó cada premio. Los ganadores se ven en la comida, cuando Agus cierra la votación de mejor y peor regalo." />
 
       {isMember && electorIn > 0 ? (
         <Card className="mb-4">
@@ -120,10 +211,10 @@ export function Premios() {
             <li key={t}>{t}</li>
           ))}
         </ul>
-        <p className="small muted mt-1">Tu voto no se muestra a nadie de la banda. Los resultados los ve sólo Agus.</p>
+        <p className="small muted mt-1">Tu voto no se muestra a nadie de la banda. Hasta la comida, los resultados los ven sólo Agus y el presidente.</p>
       </details>
 
-      {!anyActive ? <Empty title="Los premios todavía no abrieron" text="Agus define cuándo arranca y cuándo cierra la votación." /> : null}
+      {!anyActive ? <Empty title="Los premios todavía no abrieron" text="El presidente define cuándo arranca y cuándo cierra la votación." /> : null}
 
       {list
         .filter((a) => a.state !== 'DRAFT')
@@ -187,7 +278,7 @@ export function Premios() {
                   Tu voto: <b>{members.aliasOf(chosen)}</b>
                 </p>
               ) : null}
-              {phase === 'closed' ? <p className="tiny muted mt-2">El resultado lo anuncia Agus en la comida.</p> : null}
+              {phase === 'closed' ? <p className="tiny muted mt-2">El resultado se ve en la comida, cuando Agus cierra la votación de mejor y peor regalo.</p> : null}
             </Card>
           )
         })}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import cases from '../../docs/spec/06_Casos_reglas.json'
-import { countBallots, directNominees, resolveRound1, resolveRound2, stableShuffle } from './awards'
+import { countBallots, directNominees, publicResult, resolveRound1, resolveRound2, stableShuffle } from './awards'
 
 interface AwardCase {
   id: string
@@ -73,5 +73,21 @@ describe('premios · conteo', () => {
     const b = stableShuffle(['A', 'B', 'C', 'D'], 'user-1')
     expect(a).toEqual(b)
     expect([...a].sort()).toEqual(['A', 'B', 'C', 'D'])
+  })
+})
+
+describe('premios · lo que ve la banda al revelar', () => {
+  it('ganador', () => {
+    expect(publicResult({ round: 1, outcome: 'WINNER', winner: 'm-ana' })).toEqual({ outcome: 'WINNER', winners: ['m-ana'], round: 1 })
+  })
+  it('empate en el ballotage', () => {
+    expect(publicResult({ round: 2, outcome: 'TIE', tied: ['m-ana', 'm-pipe'] })).toEqual({ outcome: 'TIE', winners: ['m-ana', 'm-pipe'], round: 2 })
+  })
+  it('desierto y sin votos', () => {
+    expect(publicResult({ round: 1, outcome: 'DESERTED' }).outcome).toBe('DESERTED')
+    expect(publicResult({ round: 2, outcome: 'NO_VOTES' }).winners).toEqual([])
+  })
+  it('quedó para ballotage y no se votó: sin definir entre los finalistas', () => {
+    expect(publicResult({ round: 1, outcome: 'RUNOFF_REQUIRED', finalists: ['a', 'b'] })).toEqual({ outcome: 'UNDECIDED', winners: ['a', 'b'], round: 1 })
   })
 })

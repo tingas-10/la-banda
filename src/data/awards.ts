@@ -1,6 +1,6 @@
 // Premios: abrir la votación, contar y abrir el ballotage (lo usan Administración → Premios y el panel del presidente).
-import { NOBODY, REGLAS_PREMIOS_INICIALES, type AwardRules } from '../content/premios'
-import { countBallots, resolveRound1, resolveRound2 } from '../domain/awards'
+import { NOBODY, REGLAS_PREMIOS_INICIALES, VAO_ACTIVO, type AwardRules } from '../content/premios'
+import { countBallots, publicResult, resolveRound1, resolveRound2 } from '../domain/awards'
 import { fmtDateTime } from '../domain/format'
 import { logAudit, pushNews, setDecision } from './actions'
 import { DataError, type DataAdapter } from './adapter'
@@ -112,6 +112,33 @@ export async function openRunoffs(db: DataAdapter, slug: string, by: string, awa
   if (opened) await pushNews(db, slug, `Ballotage de premios: abre ${fmtDateTime(openAtMs)} y cierra ${fmtDateTime(closeAtMs)}.`)
   await logAudit(db, slug, by, 'awards.runoff', `${opened} categorías`)
   return opened
+}
+
+/** Publica los ganadores de todos los premios (pedido de Agus, 4/12/2026: se ven cuando él cierra la votación de
+ *  mejor y peor regalo en la comida). Lo que seguía en votación se cuenta ahora, porque con esto termina la votación.
+ *  En cada premio queda sólo quién ganó, sin la cantidad de votos. Lo hace Agus: lee los resultados sellados.
+ *  Se puede repetir sin problema. Devuelve true la primera vez. */
+export async function revealAwards(db: DataAdapter, slug: string, by: string): Promise<boolean> {
+  const awards = await db.getCollection<Award>(P.awards(slug))
+  const list = awards.filter((a) => a.enabled && a.state !== 'DRAFT' && a.state !== 'VOID' && (VAO_ACTIVO || a.eligibility !== 'VAO'))
+  for (const a of list) {
+    if (a.state === 'ROUND1_OPEN' || a.state === 'ROUND2_OPEN') await countAward(db, slug, by, a, a.state === 'ROUND2_OPEN' ? 2 : 1)
+  }
+  const now = Date.now()
+  let n = 0
+  for (const a of list) {
+    const s = await db.getDoc<SealedResult>(P.sealed(slug, a.code))
+    if (!s) continue
+    // Si quedó para ballotage y no se votó, queda así (sin definir): ya no se abre.
+    const cur = await db.getDoc<Award>(P.award(slug, a.code))
+    await db.updateDoc(P.award(slug, a.code), { result: publicResult(s), revealedAt: now, updatedAt: now, ...(cur?.state === 'RUNOFF_READY' ? { state: 'SEALED' } : {}) })
+    n++
+  }
+  const e = await db.getDoc<Edition>(P.edition(slug))
+  if (e?.awardsRevealedAt) return false
+  await db.updateDoc(P.edition(slug), { awardsRevealedAt: now, updatedAt: now })
+  await logAudit(db, slug, by, 'awards.reveal', `${n} categorías`)
+  return true
 }
 
 // ---------- Armar las categorías y las reglas (presidente y Agus, pedido de Agus 2/12/2026) ----------
