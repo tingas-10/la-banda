@@ -1,6 +1,7 @@
 // Premios desde el panel del presidente (pedido de Agus, 7/12/2026: "que Facu pueda gestionar todo como un administrador").
 // Cada categoría con su botón: abrir (la que él elija), cerrar y contar, abrir el ballotage o abrir de nuevo una que
-// ya cerró. "Ver resultados" muestra cómo va cada votación en vivo y lo ya contado (sólo el presidente y Agus).
+// ya cerró. "Ver resultados" muestra cómo va cada votación en vivo y lo ya contado (sólo el presidente y Agus): a todos
+// con sus votos, no sólo al ganador, y en los ballotages también la primera vuelta (pedido de Agus, 7/12/2026).
 // "Votación en vivo": premio nuevo con nombre, apertura y cierre, que se abre solo a esa hora.
 import { Eye, EyeOff, Plus, Trophy } from 'lucide-react'
 import { useState } from 'react'
@@ -38,16 +39,6 @@ function useRun() {
 
 const votes = (n: number) => (n === 1 ? '1 voto' : `${n} votos`)
 
-/** "Orrito 7 · Facu 4 · Pipe 2", de mayor a menor. */
-function countsText(counts: Record<string, number>, aliasOf: (id: string) => string, max = 5): string {
-  const rows = Object.entries(counts)
-    .filter(([, n]) => n > 0)
-    .sort((x, y) => y[1] - x[1])
-  if (rows.length === 0) return 'Todavía nadie votó'
-  const shown = rows.slice(0, max).map(([k, n]) => `${aliasOf(k)} ${n}`)
-  return shown.join(' · ') + (rows.length > max ? ` · y ${rows.length - max} más` : '')
-}
-
 /** Lo ya contado, en una línea. */
 function sealedText(s: SealedResult, aliasOf: (id: string) => string): string {
   const names = (ids: string[]) => ids.map(aliasOf).join(' y ')
@@ -59,10 +50,42 @@ function sealedText(s: SealedResult, aliasOf: (id: string) => string): string {
     case 'DESERTED':
       return `Nadie lo merece (${votes(s.counts[NOBODY] ?? 0)})`
     case 'RUNOFF_REQUIRED':
-      return `Va a ballotage: ${countsText(s.counts, aliasOf)}`
+      return `Va a ballotage entre ${names(s.finalists ?? [])}`
     default:
       return 'Sin votos'
   }
+}
+
+/** Todos con sus votos, de mayor a menor (los empatados comparten el puesto); los que no sacaron votos, en una línea. */
+function VoteCounts({ title, counts, options, participation, electorate }: { title: string; counts: Record<string, number>; options: string[]; participation: number; electorate: number }) {
+  const members = useMembers()
+  const alias = members.aliasOf
+  const all = Array.from(new Set([...options, ...Object.keys(counts)]))
+  const n = (k: string) => counts[k] ?? 0
+  const withVotes = all.filter((k) => n(k) > 0).sort((x, y) => n(y) - n(x) || alias(x).localeCompare(alias(y), 'es'))
+  const zero = all.filter((k) => n(k) === 0).sort((x, y) => alias(x).localeCompare(alias(y), 'es'))
+  return (
+    <div className="mt-1.5 rounded-lg bg-soft/60 px-2.5 py-2">
+      <p className="tiny font-semibold muted mb-1">
+        {title} · {participation === 1 ? 'votó 1' : `votaron ${participation}`} de {electorate}
+      </p>
+      {withVotes.length === 0 ? (
+        <p className="small muted">Todavía nadie votó</p>
+      ) : (
+        <ol className="small">
+          {withVotes.map((k) => (
+            <li key={k} className="flex items-center justify-between gap-3 py-0.5">
+              <span className="truncate">
+                <span className="muted tabular-nums">{1 + withVotes.filter((x) => n(x) > n(k)).length}.</span> {alias(k)}
+              </span>
+              <span className="font-semibold tabular-nums shrink-0">{votes(n(k))}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {zero.length ? <p className="tiny muted mt-1">Sin votos: {zero.map(alias).join(', ')}</p> : null}
+    </div>
+  )
 }
 
 const inPlay = (a: Award) => a.state === 'ROUND1_OPEN' || a.state === 'ROUND2_OPEN'
@@ -151,7 +174,7 @@ function AwardRow({ a, edition, show, now, electorate }: { a: Award; edition: Ed
   const playing = inPlay(a)
   const round = a.state === 'ROUND2_OPEN' ? 2 : 1
   const { phase, openAt, closeAt } = awardPhase(a, now)
-  const { rows: ballots } = useCollection<Ballot>(show && playing ? P.ballots(slug, a.code) : null)
+  const { rows: ballots } = useCollection<Ballot>(show && a.state !== 'DRAFT' ? P.ballots(slug, a.code) : null)
   const sealed = useDoc<SealedResult>(show && (a.state === 'SEALED' || a.state === 'RUNOFF_READY') ? P.sealed(slug, a.code) : null)
   const title = awardTitle(a, edition.year)
 
@@ -170,11 +193,16 @@ function AwardRow({ a, edition, show, now, electorate }: { a: Award; edition: Ed
                 ? 'Contada · ya la ve la banda'
                 : 'Contada'
 
-  let result: string | null = null
-  if (show && playing) {
-    const live = liveCounts(a, ballots, awardRulesOf(edition), round)
-    result = `${countsText(live.counts, members.aliasOf)}${live.participation ? ` (${live.participation} ${live.participation === 1 ? 'votó' : 'votaron'})` : ''}`
-  } else if (show && sealed.data) result = sealedText(sealed.data, members.aliasOf)
+  // Resultados: lo contado sale del resultado guardado; la otra vuelta y lo que sigue abierto, de las boletas.
+  const rules = awardRulesOf(edition)
+  const hasR2 = a.state === 'ROUND2_OPEN' || (a.state === 'SEALED' && !!a.round2)
+  const roundView = (r: 1 | 2) => {
+    const s = sealed.data && sealed.data.round === r && !(playing && round === r) ? sealed.data : null
+    const live = s ? null : liveCounts(a, ballots, rules, r)
+    return { counts: s ? s.counts : live!.counts, participation: s ? s.participation : live!.participation }
+  }
+  const options1 = [...a.candidates, ...(rules.allowNobody ? [NOBODY] : [])]
+  const headline = show && sealed.data && !playing ? sealedText(sealed.data, members.aliasOf) : null
 
   const openLabel = a.state === 'DRAFT' ? 'Abrir' : a.state === 'RUNOFF_READY' || sealed.data?.outcome === 'RUNOFF_REQUIRED' ? 'Abrir ballotage' : 'Abrir de nuevo'
 
@@ -201,7 +229,13 @@ function AwardRow({ a, edition, show, now, electorate }: { a: Award; edition: Ed
           )}
         </div>
       </div>
-      {result ? <p className="small mt-1.5 rounded-lg bg-soft/60 px-2.5 py-1.5">{result}</p> : null}
+      {show && a.state !== 'DRAFT' ? (
+        <>
+          {headline ? <p className="small font-semibold mt-1.5">{headline}</p> : null}
+          {hasR2 ? <VoteCounts title={playing ? 'Ballotage, en vivo' : 'Ballotage'} options={a.finalists ?? []} electorate={a.electorate.length} {...roundView(2)} /> : null}
+          <VoteCounts title={hasR2 ? 'Primera vuelta' : playing ? 'En vivo' : 'Votos'} options={options1} electorate={a.electorate.length} {...roundView(1)} />
+        </>
+      ) : null}
 
       {opening ? (
         <WindowModal

@@ -262,12 +262,38 @@ export function GiftVoteControls({ edition, vote, phase, voters, className = '',
   const [peek, setPeek] = useState(false)
   const { rows: ballots } = useCollection<GiftVoteBallot>(peek && phase === 'open' ? P.giftVoteBallots(slug) : null)
   const live = tallyGiftVote(ballots, gift.data?.roster ?? [])
-  const top = (c: Record<string, number>) =>
-    Object.entries(c)
-      .sort((x, y) => y[1] - x[1])
-      .slice(0, 4)
-      .map(([k, n]) => `${members.aliasOf(k)} ${n}`)
-      .join(' · ') || 'Nadie todavía'
+  // Todos los regalos con sus votos, no sólo el que va ganando (pedido de Agus, 7/12/2026)
+  const roster = gift.data?.roster ?? []
+  const byVotes = (c: Record<string, number>) => {
+    const n = (k: string) => c[k] ?? 0
+    const alpha = (x: string, y: string) => members.aliasOf(x).localeCompare(members.aliasOf(y), 'es')
+    return { withVotes: roster.filter((k) => n(k) > 0).sort((x, y) => n(y) - n(x) || alpha(x, y)), zero: roster.filter((k) => n(k) === 0).sort(alpha), n }
+  }
+  const allVotes = (title: string, icon: ReactNode, c: Record<string, number>) => {
+    const { withVotes, zero, n } = byVotes(c)
+    return (
+      <div className="py-1">
+        <p className="font-semibold flex items-center gap-1.5">
+          {icon} {title}
+        </p>
+        {withVotes.length === 0 ? (
+          <p className="muted">Nadie todavía</p>
+        ) : (
+          <ol>
+            {withVotes.map((k) => (
+              <li key={k} className="flex items-center justify-between gap-3 py-0.5">
+                <span className="truncate">
+                  <span className="muted tabular-nums">{1 + withVotes.filter((x) => n(x) > n(k)).length}.</span> El regalo de {members.aliasOf(k)}
+                </span>
+                <span className="font-semibold tabular-nums shrink-0">{n(k) === 1 ? '1 voto' : `${n(k)} votos`}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+        {zero.length ? <p className="tiny muted">Sin votos: {zero.map(members.aliasOf).join(', ')}</p> : null}
+      </div>
+    )
+  }
   const toast = useToast()
   // Por defecto, el día de la comida a las 13 h (pedido de Agus, 4/12/2026)
   const initial = vote ? msToLocalParts(vote.openAt) : { date: msToLocalParts(edition.date.startsAt ?? Date.now()).date, time: '13:00' }
@@ -342,12 +368,8 @@ export function GiftVoteControls({ edition, vote, phase, voters, className = '',
           <p className="small muted mb-3">Cuando se abra el último regalo, cerrá la votación. Ahí toda la banda ve los resultados y los ganadores de los premios.</p>
           {peek ? (
             <div className="rounded-xl border border-[var(--border)] px-3 py-2 mb-3 small">
-              <p>
-                <ThumbsUp size={14} className="inline -mt-0.5 mr-1" /> <b>Mejor:</b> {top(live.best.counts)}
-              </p>
-              <p>
-                <ThumbsDown size={14} className="inline -mt-0.5 mr-1" /> <b>Peor:</b> {top(live.worst.counts)}
-              </p>
+              {allVotes('Mejor regalo', <ThumbsUp size={14} />, live.best.counts)}
+              {allVotes('Peor regalo', <ThumbsDown size={14} />, live.worst.counts)}
               <p className="muted">{live.voters === 1 ? 'Votó una persona' : `Votaron ${live.voters}`}. Esto lo ven sólo Agus y el presidente.</p>
             </div>
           ) : null}
