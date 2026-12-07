@@ -10,6 +10,7 @@ import { useSession } from '../data/DataContext'
 import { useEdition, useMembers, useNow } from '../data/hooks'
 import { upcoming } from '../domain/birthdays'
 import { computeStats, ranking, upcomingMatches, yearOf } from '../domain/fmo'
+import { splitRanking } from '../domain/beach'
 import { fmtDayShort } from '../domain/format'
 import { meritTable, upcomingRounds } from '../domain/golf'
 import { computePadelStats, padelRanking } from '../domain/padel'
@@ -42,16 +43,16 @@ export function BandaHome() {
   const tiles = useMemo<Tile[]>(() => {
     const soon = (ms: number) => ms >= now - 12 * 3600000
     const fmoNext = upcomingMatches(fmo).find((m) => soon(m.playedAt))
-    const fmoLeader = ranking(computeStats(fmo, year))[0]
+    const fmoLeader = splitRanking(ranking(computeStats(fmo, year)), (s) => s.played).ranked[0]
     const tour = padelTours
       .map((t) => ({ t, st: padelTournamentState(t, padel) }))
       .filter((x) => !x.st.champion)
       .sort((a, b) => b.t.createdAt - a.t.createdAt)[0]
-    const padelLeader = padelRanking(computePadelStats(padel, year))[0]
+    const padelLeader = splitRanking(padelRanking(computePadelStats(padel, year)), (s) => s.played).ranked[0]
     const golfNext = upcomingRounds(golfRounds).find((r) => soon(r.playedAt))
-    const golfLeader = meritTable(golfRounds, golfCfg.points, year)[0]
+    const golfLeader = splitRanking(meritTable(golfRounds, golfCfg.points, year), (s) => s.rounds).ranked[0]
     const trucoLive = truco.filter((m) => m.status === 'LIVE').sort((a, b) => b.updatedAt - a.updatedAt)[0]
-    const trucoLeader = trucoRanking(computeTrucoStats(truco, year))[0]
+    const trucoLeader = splitRanking(trucoRanking(computeTrucoStats(truco, year)), (s) => s.played).ranked[0]
     const bday = upcoming(members.list.filter((m) => m.status !== 'suspended'), 1, now)[0]
     const lead = (id: string | undefined) => (id ? `Puntero: ${players.nameOf(id)}` : 'Todavía sin partidos')
     return [

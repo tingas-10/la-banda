@@ -4,6 +4,7 @@ import { TRUCO, formatoTruco } from '../../content/truco'
 import { formatPoints, yearOf } from '../../domain/fmo'
 import { computeTrucoStats, trucoRanking, trucoYears } from '../../domain/truco'
 import { Avatar, Card, Empty, Loading, PageHeader, Pill, Segmented } from '../../ui/components'
+import { OnTheBeach, beachSplit } from '../../ui/OnTheBeach'
 import { YearSelect, useFmoPlayers } from '../fmo/fmoShared'
 import { TrucoTabs, useTrucoMatches } from './trucoShared'
 
@@ -16,6 +17,7 @@ export function TrucoRanking() {
   const years = useMemo(() => trucoYears(rows, current), [rows, current])
   const y = year === 'all' ? undefined : year
   const table = useMemo(() => trucoRanking(computeTrucoStats(rows, y, size === 'all' ? undefined : Number(size))), [rows, y, size])
+  const { ranked, beach } = beachSplit(table, { played: (s) => s.played, id: (s) => s.id, name: (s) => players.nameOf(s.id), players })
 
   if (loading || players.loading) return <Loading />
   return (
@@ -51,7 +53,7 @@ export function TrucoRanking() {
               </tr>
             </thead>
             <tbody>
-              {table.map((s, i) => (
+              {ranked.map((s, i) => (
                 <tr key={s.id} className={`border-t border-line ${i < 3 ? 'font-semibold' : ''}`}>
                   <td className="py-2 pr-2">{i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</td>
                   <td className="py-2 pr-2 max-w-[150px] sm:max-w-none">
@@ -73,6 +75,7 @@ export function TrucoRanking() {
           </table>
         </Card>
       )}
+      <OnTheBeach rows={beach} />
     </div>
   )
 }

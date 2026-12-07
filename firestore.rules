@@ -244,6 +244,19 @@ service cloud.firestore {
         && request.resource.data.pairA.size() == 2
         && request.resource.data.pairB.size() == 2;
     }
+    // ---------- Fútbol tenis (pedido de Agus, 7/12/2026): igual que pádel, equipos de 2, 3 o 4 ----------
+    match /futtenisMatches/{matchId} {
+      allow read: if true;
+      allow delete: if isActive();
+      allow create, update: if isActive()
+        && request.resource.data.teamSize in [2, 3, 4]
+        && request.resource.data.bestOf in [1, 3, 5]
+        && request.resource.data.status in ['DRAFT', 'PLAYED']
+        && request.resource.data.setPoints is int
+        && request.resource.data.setPoints >= 1 && request.resource.data.setPoints <= 99
+        && request.resource.data.teamA.size() == request.resource.data.teamSize
+        && request.resource.data.teamB.size() == request.resource.data.teamSize;
+    }
     // Torneos de pádel: los arma cualquiera de la banda; los borra el que lo armó o un administrador.
     match /padelTournaments/{tid} {
       allow read: if true;

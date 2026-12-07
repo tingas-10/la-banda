@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom'
 import { yearOf } from '../../domain/fmo'
 import { golfYears, meritTable, pointsText } from '../../domain/golf'
 import { Avatar, Card, Empty, Loading, PageHeader, Pill, Segmented } from '../../ui/components'
+import { OnTheBeach, beachSplit } from '../../ui/OnTheBeach'
 import { YearSelect, useFmoPlayers } from '../fmo/fmoShared'
 import { GolfTabs, useGolfConfig, useGolfRounds } from './golfShared'
 
@@ -19,6 +20,7 @@ export function GolfRanking() {
   const [params, setParams] = useSearchParams()
   const mode = (['match', 'fourball', 'scramble', 'sixes'].includes(params.get('m') ?? '') ? params.get('m') : 'all') as GolfMode | 'all'
   const table = useMemo(() => meritTable(rows, cfg.points, year === 'all' ? undefined : year, mode === 'all' ? undefined : mode), [rows, cfg.points, year, mode])
+  const { ranked, beach } = beachSplit(table, { played: (s) => s.rounds, id: (s) => s.playerId, name: (s) => players.nameOf(s.playerId), players })
 
   if (loading || cfg.loading || players.loading) return <Loading />
   return (
@@ -65,7 +67,7 @@ export function GolfRanking() {
                 </tr>
               </thead>
               <tbody>
-                {table.map((s, i) => (
+                {ranked.map((s, i) => (
                   <tr key={s.playerId} className={`border-t border-line ${i < 3 ? 'font-semibold' : ''}`}>
                     <td className="py-2 pr-2">{i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</td>
                     <td className="py-2 pr-2 max-w-[140px] sm:max-w-none">
@@ -88,6 +90,7 @@ export function GolfRanking() {
           </div>
         </Card>
       )}
+      <OnTheBeach rows={beach} />
     </div>
   )
 }

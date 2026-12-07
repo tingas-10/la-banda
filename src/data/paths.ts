@@ -61,6 +61,8 @@ export const P = {
   padelMatch: (id: string) => `padelMatches/${id}`,
   padelTournaments: 'padelTournaments',
   padelTournament: (id: string) => `padelTournaments/${id}`,
+  futtenisMatches: 'futtenisMatches',
+  futtenisMatch: (id: string) => `futtenisMatches/${id}`,
   trucoMatches: 'trucoMatches',
   trucoMatch: (id: string) => `trucoMatches/${id}`,
   trucoTournaments: 'trucoTournaments',

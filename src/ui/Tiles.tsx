@@ -25,6 +25,7 @@ export const TONES = {
   blue: 'bg-[#2364b8]/12 text-[#1d58a5] dark:text-[#8ab6f0]',
   violet: 'bg-[#6d4bc4]/12 text-[#5b3db0] dark:text-[#b9a4f2]',
   copa: 'bg-[#0d0e12] ring-1 ring-[#d4af37]/70',
+  futtenis: 'bg-[#c2410c]/12 text-[#c2410c] dark:text-[#fdba74]',
 } as const
 
 /** Para las secciones: un color distinto por botón, empezando por el de la sección. */

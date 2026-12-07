@@ -11,6 +11,7 @@ import type { GolfChallenge } from '../../data/types'
 import { yearOf } from '../../domain/fmo'
 import { fmtDayLong, fmtTime, localToMs } from '../../domain/format'
 import { meritTable, roundResult } from '../../domain/golf'
+import { splitRanking } from '../../domain/beach'
 import { Button, Card, Field, Input, Loading, Modal, PageHeader, Pill, Section, Segmented } from '../../ui/components'
 import { useToast } from '../../ui/toast'
 import { useFmoPlayers, type FmoPlayers } from '../fmo/fmoShared'
@@ -26,7 +27,7 @@ export function GolfModalidades() {
   const cfg = useGolfConfig()
   const players = useFmoPlayers()
   const year = yearOf(Date.now())
-  const table = useMemo(() => meritTable(rounds, cfg.points, year, tab).slice(0, 10), [rounds, cfg.points, year, tab])
+  const table = useMemo(() => splitRanking(meritTable(rounds, cfg.points, year, tab), (s) => s.rounds).ranked.slice(0, 10), [rounds, cfg.points, year, tab])
   const recent = useMemo(() => rounds.filter((r) => r.status === 'PLAYED' && !r.voided && r.mode === tab).sort((a, b) => b.playedAt - a.playedAt).slice(0, 5), [rounds, tab])
 
   if (loading || cfg.loading || players.loading) return <Loading />

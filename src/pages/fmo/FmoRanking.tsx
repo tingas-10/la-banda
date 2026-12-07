@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { FMO } from '../../content/fmo'
 import { computeStats, formatPoints, ranking, yearOf, yearsWithMatches } from '../../domain/fmo'
 import { Avatar, Card, Empty, Loading, PageHeader, Pill } from '../../ui/components'
+import { OnTheBeach, beachSplit } from '../../ui/OnTheBeach'
 import { FmoTabs, YearSelect, useFmoMatches, useFmoPlayers } from './fmoShared'
 
 export function FmoRanking() {
@@ -13,6 +14,7 @@ export function FmoRanking() {
   const years = useMemo(() => yearsWithMatches(rows, current), [rows, current])
   const table = useMemo(() => ranking(computeStats(rows, year === 'all' ? undefined : year)), [rows, year])
   const p = FMO.puntos
+  const { ranked, beach } = beachSplit(table, { played: (s) => s.played, id: (s) => s.playerId, name: (s) => players.nameOf(s.playerId), players })
 
   if (loading) return <Loading />
   return (
@@ -38,7 +40,7 @@ export function FmoRanking() {
                 </tr>
               </thead>
               <tbody>
-                {table.map((s, i) => (
+                {ranked.map((s, i) => (
                   <tr key={s.playerId} className={`border-t border-line ${i < 3 ? 'font-semibold' : ''}`}>
                     <td className="py-2 pr-2">{i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</td>
                     <td className="py-2 pr-2 max-w-[120px] sm:max-w-none">
@@ -63,6 +65,7 @@ export function FmoRanking() {
           </div>
         </Card>
       )}
+      <OnTheBeach rows={beach} />
     </div>
   )
 }

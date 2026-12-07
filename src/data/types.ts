@@ -530,6 +530,29 @@ export interface FmoMatch {
   revision: number
 }
 
+/** Fútbol tenis (pedido de Agus, 7/12/2026). Equipos de 2, 3 o 4; sets a los puntos que se elijan. */
+export interface FutTenisMatch {
+  id: string
+  playedAt: number
+  teamSize: 2 | 3 | 4
+  bestOf: 1 | 3 | 5
+  setPoints: number // puntos para ganar un set
+  // Ids de miembro o de invitado (fmoGuests). '' = lugar vacío. Cada equipo tiene `teamSize` lugares.
+  teamA: string[]
+  teamB: string[]
+  sets: PadelSet[] // a y b = puntos de cada equipo en el set
+  status: 'DRAFT' | 'PLAYED'
+  // "Sólo sé quién ganó": formato y equipo ganador, sin sets. Suma puntos, no sets ni tantos.
+  resultOnly?: boolean
+  winner?: 'A' | 'B' | null
+  notes?: string
+  createdBy: string
+  updatedBy: string
+  createdAt: number
+  updatedAt: number
+  revision: number
+}
+
 export interface PadelSet {
   a: number // games de la pareja de arriba
   b: number // games de la pareja de abajo

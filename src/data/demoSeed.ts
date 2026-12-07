@@ -137,6 +137,11 @@ export async function seedDemo(db: MemoryAdapter) {
   const padelBase = { status: 'PLAYED' as const, notes: '', createdBy: 'owner', updatedBy: 'owner', createdAt: now, updatedAt: now, revision: 1 }
   await db.setDoc(P.padelMatch('demo-p1'), { ...padelBase, id: 'demo-p1', playedAt: now - 5 * 86400000, bestOf: 3, pairA: ['owner', 'm-pato'], pairB: ['m-facu', 'g-demo-primo'], sets: [{ a: 6, b: 4 }, { a: 3, b: 6 }, { a: 7, b: 5 }] })
   await db.setDoc(P.padelMatch('demo-p2'), { ...padelBase, id: 'demo-p2', playedAt: now - 86400000, bestOf: 1, pairA: ['m-choclo', 'm-felix'], pairB: ['owner', 'm-pato'], sets: [{ a: 4, b: 6 }] })
+  // Fútbol tenis (7/12/2026): uno 2 vs 2 al mejor de 3 (2-0), uno 3 vs 3 a 1 set y uno 2 vs 2 al mejor de 5
+  const ftBase = { status: 'PLAYED' as const, notes: '', createdBy: 'owner', updatedBy: 'owner', createdAt: now, updatedAt: now, revision: 1 }
+  await db.setDoc(P.futtenisMatch('demo-ft1'), { ...ftBase, id: 'demo-ft1', playedAt: now - 6 * 86400000, teamSize: 2, bestOf: 3, setPoints: 15, teamA: ['owner', 'm-pato'], teamB: ['m-facu', 'm-pipe'], sets: [{ a: 15, b: 11 }, { a: 15, b: 13 }] })
+  await db.setDoc(P.futtenisMatch('demo-ft2'), { ...ftBase, id: 'demo-ft2', playedAt: now - 3 * 86400000, teamSize: 3, bestOf: 1, setPoints: 21, teamA: ['m-choclo', 'm-felix', 'm-nacho'], teamB: ['owner', 'm-facu', 'g-demo-primo'], sets: [{ a: 21, b: 18 }] })
+  await db.setDoc(P.futtenisMatch('demo-ft3'), { ...ftBase, id: 'demo-ft3', playedAt: now - 86400000, teamSize: 2, bestOf: 5, setPoints: 12, teamA: ['m-pato', 'm-pipe'], teamB: ['m-choclo', 'm-felix'], sets: [], resultOnly: true, winner: 'B' })
 
   // Pádel: un torneo como el Tucan Open (2 grupos de 4, pasan 2 cruzados), con la fecha 1 y parte de la 2 jugadas.
   await db.setDoc(P.fmoGuest('g-demo-inv1'), { id: 'g-demo-inv1', name: 'Invitado 1', createdBy: 'owner', createdAt: now, updatedAt: now })

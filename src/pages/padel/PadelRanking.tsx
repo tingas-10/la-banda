@@ -4,6 +4,7 @@ import { PADEL } from '../../content/padel'
 import { formatPoints, yearOf } from '../../domain/fmo'
 import { computePadelStats, computePairStats, padelRanking, padelYears, type PadelStats } from '../../domain/padel'
 import { Avatar, Card, Empty, Loading, Pill } from '../../ui/components'
+import { OnTheBeach, beachSplit } from '../../ui/OnTheBeach'
 import { YearSelect, useFmoPlayers, type FmoPlayers } from '../fmo/fmoShared'
 import { PadelHeader } from './padelTorneoShared'
 import { PadelTabs, usePadelMatches } from './padelShared'
@@ -17,6 +18,8 @@ export function PadelRanking({ pairs = false }: { pairs?: boolean }) {
   const y = year === 'all' ? undefined : year
   const table = useMemo(() => padelRanking(pairs ? computePairStats(rows, y) : computePadelStats(rows, y)), [rows, y, pairs])
   const p = PADEL.puntos
+  // En parejas, la playa lleva sólo las parejas que jugaron poco (no hay "pareja sin partidos").
+  const { ranked, beach } = beachSplit(table, { played: (s) => s.played, id: (s) => s.id, name: (s) => s.players.map(players.nameOf).join(' / '), players: pairs ? undefined : players })
 
   if (loading || players.loading) return <Loading />
   return (
@@ -45,7 +48,7 @@ export function PadelRanking({ pairs = false }: { pairs?: boolean }) {
                 </tr>
               </thead>
               <tbody>
-                {table.map((s, i) => (
+                {ranked.map((s, i) => (
                   <tr key={s.id} className={`border-t border-line ${i < 3 ? 'font-semibold' : ''}`}>
                     <td className="py-2 pr-2">
                       <span className={`inline-grid place-items-center w-7 h-7 rounded-md text-xs font-extrabold ${i === 0 ? 'bg-[#d6f21d] text-[#06112a]' : i < 3 ? 'bg-[#06112a] text-white' : 'bg-soft'}`}>{i + 1}</span>
@@ -67,6 +70,7 @@ export function PadelRanking({ pairs = false }: { pairs?: boolean }) {
           </div>
         </Card>
       )}
+      <OnTheBeach rows={beach} />
     </div>
   )
 }

@@ -5,6 +5,7 @@ import { Goal, Spade, Trophy, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { computeStats, formatPoints, ranking, yearOf } from '../domain/fmo'
+import { splitRanking } from '../domain/beach'
 import { computeTrucoStats, trucoRanking } from '../domain/truco'
 import { useFmoMatches, useFmoPlayers, type FmoPlayers } from '../pages/fmo/fmoShared'
 import { useTrucoMatches } from '../pages/truco/trucoShared'
@@ -108,7 +109,7 @@ export function LideresPopup() {
   const ref = useRef<HTMLDivElement>(null)
 
   const fmoLeader = useMemo<Leader | null>(() => {
-    const { top, next } = topGroup(ranking(computeStats(fmo, year)), (x, y) => x.points === y.points && x.won === y.won && x.goals === y.goals && x.played === y.played)
+    const { top, next } = topGroup(splitRanking(ranking(computeStats(fmo, year)), (s) => s.played).ranked, (x, y) => x.points === y.points && x.won === y.won && x.goals === y.goals && x.played === y.played)
     const a = top[0]
     if (!a) return null
     const many = top.length > 1
@@ -117,7 +118,7 @@ export function LideresPopup() {
   }, [fmo, year])
 
   const trucoLeader = useMemo<Leader | null>(() => {
-    const { top, next } = topGroup(trucoRanking(computeTrucoStats(truco, year)), (x, y) => x.points === y.points && x.won === y.won && x.played === y.played)
+    const { top, next } = topGroup(splitRanking(trucoRanking(computeTrucoStats(truco, year)), (s) => s.played).ranked, (x, y) => x.points === y.points && x.won === y.won && x.played === y.played)
     const a = top[0]
     if (!a) return null
     return { ids: top.map((t) => t.id), points: a.points, detail: `${top.length > 1 ? 'Ganaron' : 'Ganó'} ${a.won} de ${a.played}`, next: next ? { id: next.id, points: next.points } : undefined }

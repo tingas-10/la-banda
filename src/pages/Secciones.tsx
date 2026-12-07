@@ -1,6 +1,6 @@
 // Pantalla de cada sección con un botón por subsección, como la portada (pedido de Agus, 2/12/2026).
 // Los botones salen del mismo menú (`useNav` en Shell.tsx): si se suma una subsección al menú, aparece acá sola.
-import { Flag, Goal, Spade } from 'lucide-react'
+import { Flag, Goal, Spade, Volleyball } from 'lucide-react'
 import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import { EDICION_ACTUAL } from '../content/config'
@@ -13,11 +13,13 @@ import { useCollection, useDoc, useDocs, useEdition, useMembers, useNow } from '
 import { P } from '../data/paths'
 import type { Award, Ballot, GiftCampaign, GiftVote, GiftVoteBallot } from '../data/types'
 import { computeStats, ranking, upcomingMatches, yearOf } from '../domain/fmo'
+import { splitRanking } from '../domain/beach'
 import { countdown, fmtDayShort, fmtTime } from '../domain/format'
 import { meritTable, upcomingRounds } from '../domain/golf'
 import { computePadelStats, padelRanking } from '../domain/padel'
 import { allFixtures, tournamentState as padelTournamentState } from '../domain/padelTorneo'
 import { computeTrucoStats, trucoRanking } from '../domain/truco'
+import { computeFutTenisStats, futtenisRanking } from '../domain/futtenis'
 import { Loading } from '../ui/components'
 import { PadelIcon, useNav, type NavItem } from '../ui/Shell'
 import { TONES, TileGrid, TileHero, TilePage, toneCycle, type Tile } from '../ui/Tiles'
@@ -26,6 +28,7 @@ import { useGolfConfig, useGolfCourses, useGolfRounds } from './golf/golfShared'
 import { usePadelMatches } from './padel/padelShared'
 import { isCopa, lookAsset, usePadelTournaments } from './padel/padelTorneoShared'
 import { teamLabel, useTrucoMatches, useTrucoTournaments } from './truco/trucoShared'
+import { useFutTenisMatches } from './futtenis/futtenisShared'
 
 const BASE = import.meta.env.BASE_URL
 
@@ -68,6 +71,8 @@ export function Seccion() {
       return <GolfHub />
     case 'truco':
       return <TrucoHub />
+    case 'futbol-tenis':
+      return <FutTenisHub />
     default:
       return <Navigate to="/" replace />
   }
@@ -161,7 +166,7 @@ function FmoHub() {
   const { rows } = useFmoMatches()
   const next = upcomingMatches(rows).find((m) => m.playedAt >= now - 12 * 3600000)
   const played = rows.filter((m) => m.status === 'PLAYED' && yearOf(m.playedAt) === year).length
-  const leader = ranking(computeStats(rows, year))[0]
+  const leader = splitRanking(ranking(computeStats(rows, year)), (s) => s.played).ranked[0]
   const extra: Record<string, Extra> = {
     '/fmo': { sub: next ? `Próximo: ${fmtDayShort(next.playedAt)}` : `${played} jugados en ${year}` },
     '/fmo/ranking': { sub: leader ? `Puntero: ${players.nameOf(leader.playerId)}` : 'Todavía sin partidos' },
@@ -180,7 +185,7 @@ function PadelHub() {
   const { rows } = usePadelMatches()
   const { rows: tours } = usePadelTournaments()
   const played = rows.filter((m) => m.status === 'PLAYED' && yearOf(m.playedAt) === year).length
-  const leader = padelRanking(computePadelStats(rows, year))[0]
+  const leader = splitRanking(padelRanking(computePadelStats(rows, year)), (s) => s.played).ranked[0]
   const tour = tours
     .map((t) => ({ t, st: padelTournamentState(t, rows) }))
     .filter((x) => !x.st.champion)
@@ -221,7 +226,7 @@ function GolfHub() {
   const courses = useGolfCourses()
   const next = upcomingRounds(rows).find((r) => r.playedAt >= now - 12 * 3600000)
   const played = rows.filter((r) => r.status === 'PLAYED' && yearOf(r.playedAt) === year).length
-  const leader = meritTable(rows, cfg.points, year)[0]
+  const leader = splitRanking(meritTable(rows, cfg.points, year), (s) => s.rounds).ranked[0]
   const extra: Record<string, Extra> = {
     '/golf': { sub: next ? `Próximo: ${fmtDayShort(next.playedAt)}` : `${played} jugados en ${year}` },
     '/golf/ranking': { sub: leader ? `Puntero: ${players.nameOf(leader.playerId)}` : 'Todavía sin partidos' },
@@ -242,7 +247,7 @@ function TrucoHub() {
   const { rows } = useTrucoMatches()
   const { rows: tours } = useTrucoTournaments()
   const played = rows.filter((m) => m.status === 'PLAYED' && yearOf(m.playedAt) === year).length
-  const leader = trucoRanking(computeTrucoStats(rows, year))[0]
+  const leader = splitRanking(trucoRanking(computeTrucoStats(rows, year)), (s) => s.played).ranked[0]
   const liveMatch = rows.filter((m) => m.status === 'LIVE').sort((a, b) => b.updatedAt - a.updatedAt)[0]
   const extra: Record<string, Extra> = {
     '/truco': { sub: `${played} jugados en ${year}` },
@@ -263,4 +268,20 @@ function TrucoHub() {
     })
   }
   return <Hub title="Truco" sub="Fósforos, torneos y ranking" bg={sportBg('#5c1009', '#b42318')} art={<Spade size={110} />} tiles={tiles} />
+}
+
+// ---------- Fútbol tenis (pedido de Agus, 7/12/2026) ----------
+function FutTenisHub() {
+  const nav = useNav()
+  const now = useNow(60000)
+  const year = yearOf(now)
+  const players = useFmoPlayers()
+  const { rows } = useFutTenisMatches()
+  const played = rows.filter((m) => m.status === 'PLAYED' && yearOf(m.playedAt) === year).length
+  const leader = splitRanking(futtenisRanking(computeFutTenisStats(rows, year)), (s) => s.played).ranked[0]
+  const extra: Record<string, Extra> = {
+    '/futbol-tenis': { sub: `${played} jugados en ${year}` },
+    '/futbol-tenis/ranking': { sub: leader ? `Puntero: ${players.nameOf(leader.id)}` : 'Todavía sin partidos' },
+  }
+  return <Hub title="Fútbol tenis" sub="2 vs 2, 3 vs 3 o 4 vs 4" bg={sportBg('#7c2d12', '#ea580c')} art={<Volleyball size={110} />} tiles={tilesFrom(nav.futtenis, TONES.futtenis, extra)} />
 }

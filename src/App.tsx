@@ -40,6 +40,9 @@ import { TrucoReglas } from './pages/truco/TrucoReglas'
 import { TrucoTorneo } from './pages/truco/TrucoTorneo'
 import { TrucoTorneos } from './pages/truco/TrucoTorneos'
 import { TrucoVersus } from './pages/truco/TrucoVersus'
+import { FutTenisPartido } from './pages/futtenis/FutTenisPartido'
+import { FutTenisPartidos } from './pages/futtenis/FutTenisPartidos'
+import { FutTenisRanking } from './pages/futtenis/FutTenisRanking'
 import { Galeria } from './pages/Galeria'
 import { Inicio } from './pages/Inicio'
 import { Login } from './pages/Login'
@@ -117,6 +120,9 @@ export default function App() {
           <Route path="/truco/torneos" element={<TrucoTorneos />} />
           <Route path="/truco/torneo/:id" element={<TrucoTorneo />} />
           <Route path="/truco/versus" element={<TrucoVersus />} />
+          <Route path="/futbol-tenis" element={<FutTenisPartidos />} />
+          <Route path="/futbol-tenis/partido/:id" element={<FutTenisPartido />} />
+          <Route path="/futbol-tenis/ranking" element={<FutTenisRanking />} />
           <Route path="/truco/reglas" element={<TrucoReglas />} />
           <Route path="/golf" element={<GolfPartidos />} />
           <Route path="/golf/partido/:id" element={<GolfPartido />} />

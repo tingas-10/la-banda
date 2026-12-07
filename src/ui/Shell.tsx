@@ -28,6 +28,7 @@ import {
   UserRound,
   Users,
   UtensilsCrossed,
+  Volleyball,
   Vote,
   X,
 } from 'lucide-react'
@@ -94,6 +95,11 @@ export function useNav() {
     { to: '/golf/canchas', label: 'Canchas', icon: <LayoutList size={18} /> },
     { to: '/golf/comision', label: 'Comisión', icon: <Landmark size={18} /> },
   ]
+  // Fútbol tenis (pedido de Agus, 7/12/2026)
+  const futtenis: NavItem[] = [
+    { to: '/futbol-tenis', label: 'Partidos', icon: <Volleyball size={18} />, end: true },
+    { to: '/futbol-tenis/ranking', label: 'Ranking', icon: <Medal size={18} /> },
+  ]
   const truco: NavItem[] = [
     { to: '/truco', label: 'Partidos', icon: <Spade size={18} />, end: true },
     { to: '/truco/ranking', label: 'Ranking', icon: <Medal size={18} /> },
@@ -111,7 +117,7 @@ export function useNav() {
     ...(isMember ? [{ to: '/perfil', label: 'Mi perfil', icon: <UserRound size={18} /> }] : []),
     ...(isAdmin ? [{ to: '/admin', label: 'Administración', icon: <Settings size={18} /> }] : []),
   ]
-  return { comida, fmo, padel, golf, truco, banda, mas, e }
+  return { comida, fmo, padel, golf, truco, futtenis, banda, mas, e }
 }
 
 function Item({ item, collapsed, onClick }: { item: NavItem; collapsed?: boolean; onClick?: () => void }) {
@@ -216,7 +222,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const comidaTitle = edition?.title ?? EDICION_ACTUAL.titulo
   const sideWidth = collapsed ? 64 : 248
   const inComida = location.pathname.startsWith(nav.e) || location.pathname === '/seccion/comida' || location.pathname === '/presidente'
-  const inDeportes = ['/fmo', '/padel', '/golf', '/truco', '/seccion/fmo', '/seccion/padel', '/seccion/golf', '/seccion/truco'].some((x) => location.pathname.startsWith(x))
+  const inDeportes = ['/fmo', '/padel', '/golf', '/truco', '/futbol-tenis', '/seccion/fmo', '/seccion/padel', '/seccion/golf', '/seccion/truco', '/seccion/futbol-tenis'].some((x) => location.pathname.startsWith(x))
   const tab = (active: boolean) => `flex-1 flex flex-col items-center gap-0.5 py-2 rounded-lg text-[12px] ${active ? 'text-accent font-bold bg-soft' : 'muted'}`
 
   return (
@@ -242,6 +248,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <Group title="Pádel" items={nav.padel} collapsed={collapsed} open={isOpen('padel')} onToggle={() => toggleGroup('padel')} />
           <Group title="Golf" items={nav.golf} collapsed={collapsed} open={isOpen('golf')} onToggle={() => toggleGroup('golf')} />
           <Group title="Truco" items={nav.truco} collapsed={collapsed} open={isOpen('truco')} onToggle={() => toggleGroup('truco')} />
+          <Group title="Fútbol tenis" items={nav.futtenis} collapsed={collapsed} open={isOpen('futtenis')} onToggle={() => toggleGroup('futtenis')} />
           <Group title="La banda" items={nav.banda} collapsed={collapsed} open={isOpen('banda')} onToggle={() => toggleGroup('banda')} />
           <Group title="Más" items={nav.mas} collapsed={collapsed} open={isOpen('mas')} onToggle={() => toggleGroup('mas')} />
         </nav>
@@ -323,6 +330,7 @@ export function Shell({ children }: { children: ReactNode }) {
                     ['Pádel', 'padel', nav.padel],
                     ['Golf', 'golf', nav.golf],
                     ['Truco', 'truco', nav.truco],
+                    ['Fútbol tenis', 'futbol-tenis', nav.futtenis],
                   ] as const
                 ).map(([title, key, items]) => (
                   <div key={title}>
