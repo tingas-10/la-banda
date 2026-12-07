@@ -11,7 +11,7 @@ import { needsCount } from '../data/awards'
 import { giftVotePhase } from '../data/giftVote'
 import { useCollection, useDoc, useDocs, useEdition, useMembers, useNow } from '../data/hooks'
 import { P } from '../data/paths'
-import type { Award, Ballot, BeverageProfile, GiftCampaign, GiftVote, GiftVoteBallot, Rsvp, Task } from '../data/types'
+import type { Award, Ballot, GiftCampaign, GiftVote, GiftVoteBallot } from '../data/types'
 import { computeStats, ranking, upcomingMatches, yearOf } from '../domain/fmo'
 import { countdown, fmtDayShort, fmtTime } from '../domain/format'
 import { meritTable, upcomingRounds } from '../domain/golf'
@@ -80,12 +80,8 @@ function ComidaHub() {
   const nav = useNav()
   const now = useNow(60000)
   const { data: edition, loading } = useEdition()
-  const { rows: rsvps } = useCollection<Rsvp>(P.rsvps(slug))
   const { rows: awards } = useCollection<Award>(P.awards(slug))
-  const { rows: tasks } = useCollection<Task>(isMember ? P.tasks(slug) : null)
   const gift = useDoc<GiftCampaign>(P.gift(slug))
-  const myRsvp = useDoc<Rsvp>(memberId ? P.rsvp(slug, memberId) : null)
-  const myBev = useDoc<BeverageProfile>(memberId ? P.beverage(slug, memberId) : null)
   const list = awards.filter((a) => a.enabled && (VAO_ACTIVO || a.eligibility !== 'VAO'))
   const mine = list.filter((a) => (a.state === 'ROUND1_OPEN' || a.state === 'ROUND2_OPEN') && memberId && a.electorate.includes(memberId))
   const { docs: myBallots } = useDocs<Ballot>(memberId ? mine.map((a) => P.ballot(slug, a.code, memberId)) : [])
@@ -98,7 +94,6 @@ function ComidaHub() {
   const e = `/e/${slug}`
   const d = edition.decisions
   const startsAt = edition.date.startsAt
-  const confirmed = rsvps.filter((r) => r.status === 'YES' && r.planVersion === edition.planVersion).length
 
   // Panel del presidente: cuántas cosas le faltan confirmar o lanzar
   const g = gift.data
@@ -137,24 +132,14 @@ function ComidaHub() {
           ? { sub: bestNames ? `Mejor: el de ${bestNames}` : 'Cerró la votación' }
           : { sub: 'Se vota en la comida' }
 
-  const rsvpTodo = !!memberId && !!startsAt && (!myRsvp.data || myRsvp.data.planVersion !== edition.planVersion)
   const lugar = d.lugar?.label ?? edition.venue?.name ?? null
-  const openTasks = tasks.filter((t) => t.status === 'OPEN').length
 
   const extra: Record<string, Extra> = {
     '/presidente': { sub: presLeft ? `Te ${presLeft === 1 ? 'falta una cosa' : `faltan ${presLeft} cosas`}` : 'Todo lanzado', todo: presLeft && (isPresident || isAgus) ? 'Falta' : null },
     [e]: { sub: 'Pendientes y novedades' },
-    [`${e}/fecha`]: startsAt
-      ? { sub: `${fmtDayShort(startsAt)} · ${confirmed} confirmados`, todo: rsvpTodo ? 'Confirmá' : null }
-      : { sub: d.fecha?.status === 'VOTING' ? 'Votando la fecha' : 'Fecha a definir' },
-    [`${e}/comida`]: { sub: [lugar, d.menu?.label].filter(Boolean).join(' · ') || (d.lugar?.status === 'VOTING' ? 'Votando el lugar' : 'A definir') },
-    [`${e}/bebidas`]:
-      edition.beverage.state === 'OPEN' ? { sub: 'Contá qué vas a tomar', todo: memberId && !myBev.data && myRsvp.data?.status !== 'NO' ? 'Completá' : null } : { sub: 'Cerrado' },
     [`${e}/amigo-invisible`]: { sub: g && g.drawVersion > 0 ? 'Sorteado: mirá a quién le regalás' : 'Falta el sorteo' },
     [`${e}/mejor-regalo`]: gvTile,
     [`${e}/premios`]: { title: edition.awardsRevealedAt ? 'Premios' : 'Votación de premios', sub: premiosSub, todo: missing ? 'Votá' : null },
-    [`${e}/agenda`]: { sub: d.salida?.label ? `Salida: ${d.salida.label}` : 'Horarios y salida' },
-    [`${e}/tareas`]: { sub: openTasks ? `${openTasks} ${openTasks === 1 ? 'abierta' : 'abiertas'}` : 'Nada pendiente' },
   }
   const cd = startsAt && startsAt > now ? countdown(startsAt, now) : null
   return (

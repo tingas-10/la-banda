@@ -1,5 +1,5 @@
 // Mejor y peor regalo: se vota en vivo en la comida (pedido de Agus, 4/12/2026). Abre sola a la hora programada,
-// la cierra sólo Agus con el último regalo y, al cerrarla, toda la banda ve los resultados y los ganadores de los premios.
+// la cierran Agus o el presidente (desde el 7/12) con el último regalo y, al cerrarla, toda la banda ve los resultados y los ganadores de los premios.
 import { fmtDateTime } from '../domain/format'
 import { tallyGiftVote } from '../domain/giftVote'
 import { logAudit, pushNews } from './actions'
@@ -15,7 +15,7 @@ export function giftVotePhase(v: GiftVote | null | undefined, now: number): 'non
   return now < v.openAt ? 'scheduled' : 'open'
 }
 
-/** Programa (o cambia) cuándo abre. Lo hace Agus. */
+/** Programa (o cambia) cuándo abre. Agus o el presidente. */
 export async function scheduleGiftVote(db: DataAdapter, slug: string, by: string, openAtMs: number | null): Promise<void> {
   if (!openAtMs) throw new DataError('VALIDATION_ERROR', 'Elegí el día y la hora.')
   const cur = await db.getDoc<GiftVote>(P.giftVote(slug))
@@ -40,7 +40,7 @@ export async function voteGift(db: DataAdapter, slug: string, memberId: string, 
   })
 }
 
-/** Cierra la votación y publica todo. Sólo Agus. */
+/** Cierra la votación y publica todo. Agus o el presidente. */
 export async function closeGiftVote(db: DataAdapter, slug: string, by: string): Promise<void> {
   await db.runTransaction(async (tx) => {
     const cur = await tx.get<GiftVote>(P.giftVote(slug))

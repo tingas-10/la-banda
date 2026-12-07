@@ -57,7 +57,11 @@ async function rulesFor(db: DataAdapter, slug: string): Promise<AwardRules> {
 /** Cuenta las boletas válidas de una ronda: sólo las del electorado y por opciones permitidas. Con las reglas
  *  actuales: si se sacó "Nadie lo merece" o votarse a sí mismo, esos votos no cuentan. */
 async function tally(db: DataAdapter, slug: string, a: Award, round: 1 | 2, rules: AwardRules) {
-  const ballots = await db.getCollection<Ballot>(P.ballots(slug, a.code))
+  return liveCounts(a, await db.getCollection<Ballot>(P.ballots(slug, a.code)), rules, round)
+}
+
+/** Cuenta boletas ya leídas (lo usa también el panel del presidente para ver cómo va en vivo). */
+export function liveCounts(a: Award, ballots: Array<Ballot & { id: string }>, rules: AwardRules, round: 1 | 2) {
   const electorate = new Set(a.electorate)
   const allowed = new Set(round === 1 ? [...a.candidates, ...(rules.allowNobody ? [NOBODY] : [])] : (a.finalists ?? []))
   const choices = ballots
@@ -92,6 +96,9 @@ export async function countAward(db: DataAdapter, slug: string, by: string, a: A
     done = true
   })
   if (!done) return null
+  // Si los premios ya se revelaron, el resultado nuevo lo ve la banda al toque (sin la cantidad de votos).
+  const e = await db.getDoc<Edition>(P.edition(slug))
+  if (e?.awardsRevealedAt) await db.updateDoc(P.award(slug, a.code), { result: sealed.outcome === 'RUNOFF_REQUIRED' ? null : publicResult(sealed), revealedAt: Date.now() })
   await logAudit(db, slug, by, round === 1 ? 'award.count1' : 'award.count2', a.code)
   return sealed.outcome
 }
@@ -121,17 +128,20 @@ export async function openRunoffs(db: DataAdapter, slug: string, by: string, awa
 export async function revealAwards(db: DataAdapter, slug: string, by: string): Promise<boolean> {
   const awards = await db.getCollection<Award>(P.awards(slug))
   const list = awards.filter((a) => a.enabled && a.state !== 'DRAFT' && a.state !== 'VOID' && (VAO_ACTIVO || a.eligibility !== 'VAO'))
+  // Cuenta sólo las que ya cerraron: una votación en vivo que sigue abierta termina a su hora y se publica al contarla.
   for (const a of list) {
-    if (a.state === 'ROUND1_OPEN' || a.state === 'ROUND2_OPEN') await countAward(db, slug, by, a, a.state === 'ROUND2_OPEN' ? 2 : 1)
+    if (needsCount(a, Date.now())) await countAward(db, slug, by, a, a.state === 'ROUND2_OPEN' ? 2 : 1)
   }
   const now = Date.now()
   let n = 0
-  for (const a of list) {
+  const fresh = await db.getCollection<Award>(P.awards(slug))
+  for (const a of fresh.filter((x) => list.some((y) => y.code === x.code))) {
+    // Una que sigue abierta (o se volvió a abrir) no muestra el conteo anterior: se publica cuando se cuente.
+    if (a.state === 'ROUND1_OPEN' || a.state === 'ROUND2_OPEN') continue
     const s = await db.getDoc<SealedResult>(P.sealed(slug, a.code))
     if (!s) continue
-    // Si quedó para ballotage y no se votó, queda así (sin definir): ya no se abre.
-    const cur = await db.getDoc<Award>(P.award(slug, a.code))
-    await db.updateDoc(P.award(slug, a.code), { result: publicResult(s), revealedAt: now, updatedAt: now, ...(cur?.state === 'RUNOFF_READY' ? { state: 'SEALED' } : {}) })
+    // Si quedó para ballotage y no se votó, se ve "ballotage entre…" y el presidente lo puede abrir.
+    await db.updateDoc(P.award(slug, a.code), { result: publicResult(s), revealedAt: now, updatedAt: now })
     n++
   }
   const e = await db.getDoc<Edition>(P.edition(slug))
@@ -139,6 +149,63 @@ export async function revealAwards(db: DataAdapter, slug: string, by: string): P
   await db.updateDoc(P.edition(slug), { awardsRevealedAt: now, updatedAt: now })
   await logAudit(db, slug, by, 'awards.reveal', `${n} categorías`)
   return true
+}
+
+// ---------- Una categoría a la vez, desde el panel (pedido de Agus, 7/12/2026: Facu gestiona todo) ----------
+
+/** Abre una categoría: sin abrir, la primera vuelta; si quedó para ballotage, el ballotage; si ya se contó,
+ *  la vuelve a abrir (la misma ronda, con los votos que ya estaban; cada uno puede cambiar el suyo). */
+export async function openAward(db: DataAdapter, slug: string, by: string, a: Award, electorate: string[], openAtMs: number | null, closeAtMs: number | null): Promise<'first' | 'runoff' | 'again'> {
+  checkWindow(openAtMs, closeAtMs)
+  const win = { openAt: openAtMs, closeAt: closeAtMs! }
+  const ref = P.award(slug, a.code)
+  const base = { result: null, revealedAt: null, updatedAt: Date.now(), version: a.version + 1 }
+  const news = (t: string) => pushNews(db, slug, `${a.label}: ${t} hasta ${fmtDateTime(closeAtMs)}.`)
+  if (a.state === 'DRAFT') {
+    if (electorate.length === 0) throw new DataError('VALIDATION_ERROR', 'No hay miembros activos para votar.')
+    await db.updateDoc(ref, { ...base, state: 'ROUND1_OPEN', candidates: electorate, electorate, round1: win })
+    await news('se vota')
+    await logAudit(db, slug, by, 'award.open', a.code)
+    return 'first'
+  }
+  const sealed = a.state === 'SEALED' || a.state === 'RUNOFF_READY' ? await db.getDoc<SealedResult>(P.sealed(slug, a.code)) : null
+  if (a.state === 'RUNOFF_READY' || (a.state === 'SEALED' && sealed?.outcome === 'RUNOFF_REQUIRED')) {
+    const rules = await rulesFor(db, slug)
+    const r = resolveRound1((await tally(db, slug, a, 1, rules)).counts, rules.margin, rules.finalists)
+    const finalists = r.finalists?.length ? r.finalists : (sealed?.finalists ?? [])
+    if (finalists.length === 0) throw new DataError('VALIDATION_ERROR', 'No hay finalistas para el ballotage.')
+    await db.updateDoc(ref, { ...base, state: 'ROUND2_OPEN', finalists, round2: win })
+    await news('ballotage')
+    await logAudit(db, slug, by, 'award.runoff', a.code)
+    return 'runoff'
+  }
+  if (a.state === 'SEALED') {
+    await db.updateDoc(ref, a.round2 ? { ...base, state: 'ROUND2_OPEN', round2: win } : { ...base, state: 'ROUND1_OPEN', round1: win })
+    await news(a.round2 ? 'se vuelve a votar el ballotage' : 'se vuelve a votar')
+    await logAudit(db, slug, by, 'award.reopen', a.code)
+    return 'again'
+  }
+  throw new DataError('STATE_CONFLICT', 'Esta categoría ya está abierta.')
+}
+
+/** Cierra ya la ronda en juego y la cuenta. */
+export async function closeAwardNow(db: DataAdapter, slug: string, by: string, a: Award): Promise<SealedResult['outcome'] | null> {
+  const round = a.state === 'ROUND2_OPEN' ? 2 : 1
+  const w = round === 2 ? a.round2 : a.round1
+  const now = Date.now()
+  if (w && w.closeAt > now) await db.updateDoc(P.award(slug, a.code), { [round === 2 ? 'round2' : 'round1']: { openAt: Math.min(w.openAt, now), closeAt: now }, updatedAt: now })
+  const cur = await db.getDoc<Award>(P.award(slug, a.code))
+  return countAward(db, slug, by, cur ?? a, round)
+}
+
+/** Votación en vivo nueva: crea la categoría y la abre de una. */
+export async function createLiveAward(db: DataAdapter, slug: string, by: string, all: Award[], d: AwardDraft, electorate: string[], openAtMs: number | null, closeAtMs: number | null): Promise<void> {
+  checkDraft(d)
+  checkWindow(openAtMs, closeAtMs)
+  const code = await createAward(db, slug, by, all, d)
+  const a = await db.getDoc<Award>(P.award(slug, code))
+  if (!a) throw new DataError('NOT_FOUND')
+  await openAward(db, slug, by, a, electorate, openAtMs, closeAtMs)
 }
 
 // ---------- Armar las categorías y las reglas (presidente y Agus, pedido de Agus 2/12/2026) ----------
@@ -168,8 +235,8 @@ function checkDraft(d: AwardDraft) {
   if (d.label.trim().length > 40) throw new DataError('VALIDATION_ERROR', 'El nombre es muy largo: hasta 40 letras.')
 }
 
-/** Categoría nueva, sin abrir. `all` son todas las categorías de la edición (para no repetir el código). */
-export async function createAward(db: DataAdapter, slug: string, by: string, all: Award[], d: AwardDraft): Promise<void> {
+/** Categoría nueva, sin abrir. `all` son todas las categorías de la edición (para no repetir el código). Devuelve el código. */
+export async function createAward(db: DataAdapter, slug: string, by: string, all: Award[], d: AwardDraft): Promise<string> {
   checkDraft(d)
   const code = codeFor(d.label, new Set(all.map((a) => a.code)))
   const now = Date.now()
@@ -196,6 +263,7 @@ export async function createAward(db: DataAdapter, slug: string, by: string, all
   }
   await db.setDoc(P.award(slug, code), a)
   await logAudit(db, slug, by, 'award.create', code)
+  return code
 }
 
 /** Nombre, descripción y si lleva el año que viene. Se puede en cualquier momento (no toca los votos). */

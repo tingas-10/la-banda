@@ -94,7 +94,7 @@ export function RegaloPopup() {
           <span className="tour-live !text-[10px] !px-1.5">En vivo</span> Entrega de premios
         </p>
         <h2 className="text-[30px] font-extrabold leading-[1.02] tracking-[-0.03em] mt-2">Votá el mejor y el peor regalo</h2>
-        <p className="text-[15px] text-white/80 mt-3">Se vota mientras se abren los regalos. Con el último, Agus cierra la votación y se ven los ganadores de los premios.</p>
+        <p className="text-[15px] text-white/80 mt-3">Se vota mientras se abren los regalos. Con el último regalo se cierra la votación y se ven los ganadores de los premios.</p>
         <button
           type="button"
           onClick={() => {

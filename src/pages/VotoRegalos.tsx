@@ -1,8 +1,9 @@
 // Mejor y peor regalo del amigo invisible: se vota en vivo en la comida, mientras se abren los regalos
-// (pedido de Agus, 4/12/2026). Abre sola a la hora programada y la cierra Agus con el último regalo. Mientras se vota,
+// (pedido de Agus, 4/12/2026). Abre sola a la hora programada y la cierran Agus o el presidente (desde el 7/12) con el
+// último regalo. Mientras se vota,
 // la banda ve sólo quiénes ya votaron. Al cerrar, todos ven los resultados y los ganadores de los premios.
 // Cada opción es quien hizo el regalo ("El regalo de Pato"); se puede votar el regalo propio.
-import { Lock, ThumbsDown, ThumbsUp, Trophy } from 'lucide-react'
+import { Eye, EyeOff, Lock, ThumbsDown, ThumbsUp, Trophy } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useSession } from '../data/DataContext'
@@ -12,12 +13,14 @@ import { useCollection, useDoc, useEdition, useMembers, useNow } from '../data/h
 import { P } from '../data/paths'
 import type { Award, Edition, GiftCampaign, GiftVote, GiftVoteBallot, GiftVoteTally } from '../data/types'
 import { fmtDayLong, fmtTime, localToMs, msToLocalParts } from '../domain/format'
+import { tallyGiftVote } from '../domain/giftVote'
 import { Button, Card, ConfirmDialog, Field, Input, Loading, LoginPrompt, MemberAvatar, Notice, PageHeader, Progress } from '../ui/components'
 import { useToast } from '../ui/toast'
 import { AwardWinners } from './Premios'
 
 export function VotoRegalos() {
-  const { db, slug, memberId, isMember, isAgus } = useSession()
+  const { db, slug, memberId, isMember, isAgus, isPresident } = useSession()
+  const canControl = isAgus || isPresident
   const toast = useToast()
   const now = useNow(15000)
   const { data: edition, loading } = useEdition()
@@ -54,7 +57,7 @@ export function VotoRegalos() {
       <PageHeader
         eyebrow={edition.title}
         title="Mejor y peor regalo"
-        intro="Se vota en vivo en la comida, mientras se abren los regalos. Con el último regalo, Agus cierra la votación y ahí se ven los resultados y los ganadores de los premios."
+        intro="Se vota en vivo en la comida, mientras se abren los regalos. Con el último regalo se cierra la votación y ahí se ven los resultados y los ganadores de los premios."
       />
 
       {phase === 'none' ? <Notice>Se vota en vivo en la comida, mientras se abren los regalos.</Notice> : null}
@@ -88,10 +91,10 @@ export function VotoRegalos() {
                 ))}
               </div>
             ) : null}
-            <p className="tiny muted mt-3">Nadie ve los votos. Podés cambiar el tuyo hasta que Agus cierre.</p>
+            <p className="tiny muted mt-3">Nadie ve los votos. Podés cambiar el tuyo hasta que se cierre.</p>
           </Card>
           {/* A Agus el botón de cerrar le queda arriba, sin bajar por las dos listas */}
-          {isAgus ? <AgusControls edition={edition} vote={v} phase={phase} voters={voters.length} className="mb-4" /> : null}
+          {canControl ? <GiftVoteControls edition={edition} vote={v} phase={phase} voters={voters.length} className="mb-4" /> : null}
           {!isMember ? (
             <div className="mb-4">
               <LoginPrompt text="Entrá para votar." />
@@ -150,7 +153,7 @@ export function VotoRegalos() {
         )
       ) : null}
 
-      {isAgus && phase !== 'open' ? <AgusControls edition={edition} vote={v} phase={phase} voters={voters.length} className="mt-6" /> : null}
+      {canControl && phase !== 'open' ? <GiftVoteControls edition={edition} vote={v} phase={phase} voters={voters.length} className="mt-6" /> : null}
     </div>
   )
 }
@@ -250,9 +253,21 @@ function TallyCard({ title, icon, tally }: { title: string; icon: ReactNode; tal
   )
 }
 
-/** Sólo Agus: programa la hora, abre antes si hace falta y cierra la votación. */
-function AgusControls({ edition, vote, phase, voters, className = '' }: { edition: Edition; vote: GiftVote | null; phase: ReturnType<typeof giftVotePhase>; voters: number; className?: string }) {
-  const { db, slug, memberId } = useSession()
+/** Agus y el presidente (desde el 7/12/2026): programan la hora, abren antes si hace falta, ven cómo va y cierran.
+ *  `plain`: sin tarjeta ni título (para el panel del presidente, que ya lo pone en su caja). */
+export function GiftVoteControls({ edition, vote, phase, voters, className = '', plain = false }: { edition: Edition; vote: GiftVote | null; phase: ReturnType<typeof giftVotePhase>; voters: number; className?: string; plain?: boolean }) {
+  const { db, slug, memberId, isAgus } = useSession()
+  const members = useMembers()
+  const gift = useDoc<GiftCampaign>(P.gift(slug))
+  const [peek, setPeek] = useState(false)
+  const { rows: ballots } = useCollection<GiftVoteBallot>(peek && phase === 'open' ? P.giftVoteBallots(slug) : null)
+  const live = tallyGiftVote(ballots, gift.data?.roster ?? [])
+  const top = (c: Record<string, number>) =>
+    Object.entries(c)
+      .sort((x, y) => y[1] - x[1])
+      .slice(0, 4)
+      .map(([k, n]) => `${members.aliasOf(k)} ${n}`)
+      .join(' · ') || 'Nadie todavía'
   const toast = useToast()
   // Por defecto, el día de la comida a las 13 h (pedido de Agus, 4/12/2026)
   const initial = vote ? msToLocalParts(vote.openAt) : { date: msToLocalParts(edition.date.startsAt ?? Date.now()).date, time: '13:00' }
@@ -277,14 +292,16 @@ function AgusControls({ edition, vote, phase, voters, className = '' }: { editio
   }
 
   return (
-    <Card className={`border-[var(--gold)] ${className}`}>
-      <p className="h3 flex items-center gap-2 mb-1">
-        <Lock size={18} className="text-accent" /> Sólo vos
-      </p>
+    <Wrap plain={plain} className={className}>
+      {plain ? null : (
+        <p className="h3 flex items-center gap-2 mb-1">
+          <Lock size={18} className="text-accent" /> Sólo vos y {isAgus ? 'el presidente' : 'Agus'}
+        </p>
+      )}
       {phase === 'none' || phase === 'scheduled' ? (
         <>
           <p className="small muted mb-3">
-            {phase === 'scheduled' && vote ? `Abre sola el ${fmtDayLong(vote.openAt).toLowerCase()} a las ${fmtTime(vote.openAt)} h. La cerrás vos con el último regalo.` : 'Elegí cuándo abre. Se abre sola a esa hora y la cerrás vos con el último regalo.'}
+            {phase === 'scheduled' && vote ? `Abre sola el ${fmtDayLong(vote.openAt).toLowerCase()} a las ${fmtTime(vote.openAt)} h. Se cierra con el último regalo.` : 'Elegí cuándo abre. Se abre sola a esa hora y se cierra con el último regalo.'}
           </p>
           {editing ? (
             <>
@@ -323,9 +340,25 @@ function AgusControls({ edition, vote, phase, voters, className = '' }: { editio
       ) : phase === 'open' ? (
         <>
           <p className="small muted mb-3">Cuando se abra el último regalo, cerrá la votación. Ahí toda la banda ve los resultados y los ganadores de los premios.</p>
-          <Button variant="gold" className="w-full sm:w-auto" onClick={() => setClosing(true)}>
-            <Trophy size={16} /> Cerrar y mostrar los resultados
-          </Button>
+          {peek ? (
+            <div className="rounded-xl border border-[var(--border)] px-3 py-2 mb-3 small">
+              <p>
+                <ThumbsUp size={14} className="inline -mt-0.5 mr-1" /> <b>Mejor:</b> {top(live.best.counts)}
+              </p>
+              <p>
+                <ThumbsDown size={14} className="inline -mt-0.5 mr-1" /> <b>Peor:</b> {top(live.worst.counts)}
+              </p>
+              <p className="muted">{live.voters === 1 ? 'Votó una persona' : `Votaron ${live.voters}`}. Esto lo ven sólo Agus y el presidente.</p>
+            </div>
+          ) : null}
+          <div className="flex gap-2 flex-wrap">
+            <Button variant="gold" className="w-full sm:w-auto" onClick={() => setClosing(true)}>
+              <Trophy size={16} /> Cerrar y mostrar los resultados
+            </Button>
+            <Button variant="line" onClick={() => setPeek((x) => !x)}>
+              {peek ? <EyeOff size={16} /> : <Eye size={16} />} {peek ? 'Ocultar cómo va' : 'Ver cómo va'}
+            </Button>
+          </div>
         </>
       ) : vote && !vote.results ? (
         <>
@@ -356,6 +389,10 @@ function AgusControls({ edition, vote, phase, voters, className = '' }: { editio
           if (ok) setClosing(false)
         }}
       />
-    </Card>
+    </Wrap>
   )
+}
+
+function Wrap({ plain, className, children }: { plain: boolean; className: string; children: ReactNode }) {
+  return plain ? <div className={className}>{children}</div> : <Card className={`border-[var(--gold)] ${className}`}>{children}</Card>
 }

@@ -127,12 +127,16 @@ export function Premios() {
 
   if (loading || !edition) return <Loading />
 
-  // Agus cerró la votación de regalos: se ven los ganadores de todos los premios.
-  if (edition.awardsRevealedAt) {
+  // Cerró la votación de regalos: se ven los ganadores. Si el presidente abre una votación (nueva o de nuevo) después
+  // de eso, arriba se vota y abajo siguen los ganadores (pedido de Agus, 7/12/2026).
+  const revealed = !!edition.awardsRevealedAt
+  const playing = list.filter((a) => a.state === 'ROUND1_OPEN' || a.state === 'ROUND2_OPEN')
+  const withResult = awards.filter((a) => !!a.result && a.state !== 'ROUND1_OPEN' && a.state !== 'ROUND2_OPEN')
+  if (revealed && playing.length === 0) {
     return (
       <div>
         <PageHeader eyebrow={edition.title} title="Premios" intro="Los ganadores de este año." />
-        <AwardWinners awards={awards} year={edition.year} />
+        <AwardWinners awards={withResult} year={edition.year} />
         <Link to={`/e/${slug}/mejor-regalo`} className="text-link">
           Ver el mejor y el peor regalo
         </Link>
@@ -183,7 +187,15 @@ export function Premios() {
 
   return (
     <div>
-      <PageHeader eyebrow={edition.title} title="Premios" intro="Votá quién se ganó cada premio. Los ganadores se ven en la comida, cuando Agus cierra la votación de mejor y peor regalo." />
+      <PageHeader
+        eyebrow={edition.title}
+        title="Premios"
+        intro={
+          revealed
+            ? `Hay una votación abierta.${withResult.length ? ' Los ganadores de los otros premios están más abajo.' : ''}`
+            : 'Votá quién se ganó cada premio. Los ganadores se ven en la comida, cuando se cierra la votación de mejor y peor regalo.'
+        }
+      />
 
       {isMember && electorIn > 0 ? (
         <Card className="mb-4">
@@ -211,14 +223,12 @@ export function Premios() {
             <li key={t}>{t}</li>
           ))}
         </ul>
-        <p className="small muted mt-1">Tu voto no se muestra a nadie de la banda. Hasta la comida, los resultados los ven sólo Agus y el presidente.</p>
+        <p className="small muted mt-1">Tu voto no se muestra a nadie de la banda. Los resultados los ven sólo Agus y el presidente hasta que se muestran los ganadores.</p>
       </details>
 
       {!anyActive ? <Empty title="Los premios todavía no abrieron" text="El presidente define cuándo arranca y cuándo cierra la votación." /> : null}
 
-      {list
-        .filter((a) => a.state !== 'DRAFT')
-        .map((a) => {
+      {(revealed ? playing : list.filter((a) => a.state !== 'DRAFT')).map((a) => {
           const { phase, round, openAt, closeAt } = awardPhase(a, now)
           const chosen = isMember ? myChoice(a, round) : null
           const canVote = isMember && phase === 'open' && isElector(a)
@@ -278,10 +288,18 @@ export function Premios() {
                   Tu voto: <b>{members.aliasOf(chosen)}</b>
                 </p>
               ) : null}
-              {phase === 'closed' ? <p className="tiny muted mt-2">El resultado se ve en la comida, cuando Agus cierra la votación de mejor y peor regalo.</p> : null}
+              {phase === 'closed' ? (
+                <p className="tiny muted mt-2">{revealed ? 'Cerró. El resultado aparece apenas se cuenten los votos.' : 'El resultado se ve en la comida, cuando se cierra la votación de mejor y peor regalo.'}</p>
+              ) : null}
             </Card>
           )
         })}
+      {revealed && withResult.length ? (
+        <>
+          <h2 className="h2 mt-6 mb-3">Ganadores</h2>
+          <AwardWinners awards={withResult} year={edition.year} />
+        </>
+      ) : null}
       <p className="tiny muted">{TEXTOS.votoPrivado}</p>
     </div>
   )

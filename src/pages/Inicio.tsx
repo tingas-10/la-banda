@@ -74,8 +74,8 @@ export function Inicio() {
     // Mejor y peor regalo, en vivo en la comida: votar, y a Agus, cerrarla con el último regalo (4/12/2026)
     if (gvOpen && !(myGiftVote.data?.best && myGiftVote.data?.worst))
       out.push({ key: 'giftvote', title: 'Votá el mejor y el peor regalo', text: 'En vivo, mientras se abren los regalos.', to: `${e}/mejor-regalo`, closeAt: null, cta: 'Votar' })
-    if (gvOpen && isAgus)
-      out.push({ key: 'giftvote-close', title: 'Votación de regalos abierta', text: 'Con el último regalo, cerrala: ahí todos ven los resultados y los ganadores de los premios.', to: `${e}/mejor-regalo`, closeAt: null, cta: 'Ir a cerrar' })
+    if (gvOpen && (isAgus || isPresident))
+      out.push({ key: 'giftvote-close', title: 'Votación de regalos abierta', text: 'Con el último regalo, cerrala: ahí todos ven los resultados y los ganadores de los premios.', to: isAgus ? `${e}/mejor-regalo` : '/presidente', closeAt: null, cta: 'Ir a cerrar' })
     // Al presidente le aparece su panel (va siempre primero) mientras falte algo por confirmar o lanzar.
     if (isPresident) {
       const d = edition.decisions

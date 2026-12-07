@@ -129,7 +129,7 @@ export function AwardsEditor({ edition, awards, all }: { edition: Edition; award
           onClose={() => setEditing(null)}
           onSave={async (d) => {
             const ok = await run(
-              () => (editing === 'new' ? createAward(db, slug, memberId!, all, d) : editAward(db, slug, memberId!, editing, d)),
+              async () => void (editing === 'new' ? await createAward(db, slug, memberId!, all, d) : await editAward(db, slug, memberId!, editing, d)),
               editing === 'new' ? 'Categoría agregada' : 'Categoría guardada',
             )
             if (ok) setEditing(null)

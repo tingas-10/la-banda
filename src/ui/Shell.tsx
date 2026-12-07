@@ -1,14 +1,11 @@
 // Carcasa: sidebar en escritorio, barra inferior en el celular, topbar con la sesión visible.
 import {
   Archive,
-  Beer,
   Cake,
-  CalendarDays,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   BookOpen,
-  Clock,
   Crown,
   Flag,
   Landmark,
@@ -17,7 +14,6 @@ import {
   Home,
   Image as ImageIcon,
   LayoutList,
-  ListChecks,
   LogIn,
   LogOut,
   Medal,
@@ -68,17 +64,13 @@ export function useNav() {
   const { slug, isAdmin, isMember, canDecide } = useSession()
   const e = `/e/${slug}`
   const comida: NavItem[] = [
-    // El presidente (y el administrador) confirma y lanza todo desde un solo lugar.
+    // El presidente (y el administrador) confirma y lanza todo desde un solo lugar. Fecha, lugar y comida, bebidas,
+    // agenda y tareas salieron del menú el 7/12/2026 (pedido de Agus); las páginas siguen andando por su dirección.
     ...(isMember && canDecide ? [{ to: '/presidente', label: 'Panel del presidente', icon: <Crown size={18} /> }] : []),
     { to: e, label: 'Resumen', icon: <LayoutList size={18} />, end: true },
-    { to: `${e}/fecha`, label: 'Fecha y asistencia', icon: <CalendarDays size={18} /> },
-    { to: `${e}/comida`, label: 'Lugar y comida', icon: <UtensilsCrossed size={18} /> },
-    { to: `${e}/bebidas`, label: 'Bebidas', icon: <Beer size={18} /> },
     { to: `${e}/amigo-invisible`, label: 'Amigo invisible', icon: <Gift size={18} /> },
     { to: `${e}/mejor-regalo`, label: 'Mejor y peor regalo', icon: <Vote size={18} /> },
     { to: `${e}/premios`, label: 'Premios', icon: <Trophy size={18} /> },
-    { to: `${e}/agenda`, label: 'Agenda y salida', icon: <Clock size={18} /> },
-    ...(isMember ? [{ to: `${e}/tareas`, label: 'Tareas y compras', icon: <ListChecks size={18} /> }] : []),
   ]
   const fmo: NavItem[] = [
     { to: '/fmo', label: 'Partidos', icon: <Goal size={18} />, end: true },
