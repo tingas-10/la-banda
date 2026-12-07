@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { useSession } from './data/DataContext'
+import { UpdateBanner } from './ui/UpdateBanner'
 import { Admin } from './pages/admin/Admin'
 import { Presidente } from './pages/Presidente'
 import { Agenda } from './pages/Agenda'
@@ -145,6 +146,8 @@ export default function App() {
       {/* Una sola vez: los número 1 de FMO y Truco (no tapa el primer ingreso ni la pantalla de entrar). */}
       {/* El día del Tucán Open (y la vista previa de Agus) sale su popup y no el de los número 1. */}
       {/* Con la votación de mejor y peor regalo abierta (la entrega de premios), sale ese popup y ningún otro. */}
+      {/* Pestaña abierta desde antes de publicar: avisa que hay una versión nueva. */}
+      <UpdateBanner />
       {!needsOnboarding && location.pathname !== '/entrar' ? giftVoteLive ? <RegaloPopup /> : tucanPopupDay(memberId) ? <TucanPopup /> : <LideresPopup /> : null}
     </Shell>
   )
