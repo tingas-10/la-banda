@@ -69,7 +69,7 @@ export class FirestoreAdapter implements DataAdapter {
 
   async setDoc<T extends object>(path: string, data: T, opts?: { merge?: boolean }): Promise<void> {
     try {
-      await setDoc(doc(this.db, path), data, { merge: opts?.merge ?? false })
+      await setDoc(doc(this.db, path), clean(data), { merge: opts?.merge ?? false })
     } catch (e) {
       throw mapError(e)
     }
@@ -77,7 +77,7 @@ export class FirestoreAdapter implements DataAdapter {
 
   async updateDoc(path: string, data: Record<string, unknown>): Promise<void> {
     try {
-      await updateDoc(doc(this.db, path), data)
+      await updateDoc(doc(this.db, path), clean(data))
     } catch (e) {
       throw mapError(e)
     }
@@ -130,10 +130,10 @@ export class FirestoreAdapter implements DataAdapter {
             return snap.exists() ? (snap.data() as T) : null
           },
           set: (path, data, opts) => {
-            t.set(doc(this.db, path), data, { merge: opts?.merge ?? false })
+            t.set(doc(this.db, path), clean(data), { merge: opts?.merge ?? false })
           },
           update: (path, data) => {
-            t.update(doc(this.db, path), data)
+            t.update(doc(this.db, path), clean(data))
           },
           delete: (path) => {
             t.delete(doc(this.db, path))
@@ -146,4 +146,15 @@ export class FirestoreAdapter implements DataAdapter {
       throw mapError(e)
     }
   }
+}
+
+/** Firestore no acepta campos `undefined`: se sacan antes de guardar (7/12/2026: el conteo del ballotage fallaba por `tied`). */
+function clean<T>(v: T): T {
+  if (Array.isArray(v)) return v.map((x) => clean(x)) as T
+  if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) {
+    const out: Record<string, unknown> = {}
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) if (x !== undefined) out[k] = clean(x)
+    return out as T
+  }
+  return v
 }

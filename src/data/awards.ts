@@ -77,10 +77,10 @@ export async function countAward(db: DataAdapter, slug: string, by: string, a: A
   let sealed: SealedResult
   if (round === 1) {
     const r = resolveRound1(counts, rules.margin, rules.finalists)
-    sealed = { round: 1, counts, outcome: r.outcome, winner: r.winner ?? null, finalists: r.finalists, participation, electorateSize: a.electorate.length, computedAt: Date.now() }
+    sealed = { round: 1, counts, outcome: r.outcome, winner: r.winner ?? null, finalists: r.finalists ?? [], participation, electorateSize: a.electorate.length, computedAt: Date.now() }
   } else {
     const r = resolveRound2(counts)
-    sealed = { round: 2, counts, outcome: r.outcome, winner: r.winner ?? null, tied: r.tied, participation, electorateSize: a.electorate.length, computedAt: Date.now() }
+    sealed = { round: 2, counts, outcome: r.outcome, winner: r.winner ?? null, tied: r.tied ?? [], participation, electorateSize: a.electorate.length, computedAt: Date.now() }
   }
   let done = false
   await db.runTransaction(async (tx) => {
